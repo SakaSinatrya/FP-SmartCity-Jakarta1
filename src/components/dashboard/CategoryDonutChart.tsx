@@ -2,6 +2,7 @@ import React from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { convertKgToVolumeM3, WASTE_CATEGORIES } from '../../constants/wasteCategories';
 import { DensityFactors, WasteCategory } from '../../types';
+import { InfoTooltip } from '../common/InfoTooltip';
 
 interface CategoryDonutChartProps {
   totalsKg: Record<WasteCategory, number>;
@@ -28,22 +29,22 @@ const CustomRegulatoryTooltip: React.FC<CustomTooltipProps> = ({ active, payload
   const item = payload[0].payload;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-xl max-w-[270px] text-xs">
-      <div className="flex items-center gap-2 font-extrabold text-slate-900 mb-1.5">
-        <span className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
+    <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-lg max-w-[260px] text-xs">
+      <div className="flex items-center gap-2 font-bold text-slate-900 mb-1">
+        <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
         <span>
           {item.label} ({item.pct.toFixed(1)}%)
         </span>
       </div>
-      <p className="font-semibold text-slate-700 tabular-nums mb-2">
+      <p className="font-medium text-slate-700 tabular-nums mb-2">
         {item.kg.toLocaleString('id-ID')} kg • {item.m3.toFixed(2)} m³
       </p>
-      <div className="pt-2 border-t border-slate-100 space-y-1 text-[11px]">
-        <p className="text-slate-600">
-          <strong className="text-slate-800">Pergub DKI 77/2020:</strong> {item.pergub77}
+      <div className="pt-2 border-t border-slate-100 space-y-1 text-[11px] text-slate-600">
+        <p>
+          <strong className="text-slate-800">Pergub 77/2020:</strong> {item.pergub77}
         </p>
-        <p className="text-slate-600">
-          <strong className="text-slate-800">PP 81/2012 (5 Jenis):</strong> {item.pp81}
+        <p>
+          <strong className="text-slate-800">PP 81/2012:</strong> {item.pp81}
         </p>
       </div>
     </div>
@@ -75,18 +76,24 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
   const sortedPct = ((totalsKg.organik + totalsKg.anorganik + totalsKg.b3) / sumKg) * 100;
 
   return (
-    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm flex flex-col justify-between h-full">
-      <div>
-        <h3 className="text-sm font-extrabold text-slate-900">
-          Komposisi 4 Kategori & Pemetaan Regulasi
-        </h3>
-        <p className="text-xs text-slate-500">
-          Arahkan kursor untuk detail Pergub DKI 77/2020 & PP 81/2012
-        </p>
+    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 flex flex-col justify-between h-full">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-bold text-slate-900">Komposisi Sampah</h3>
+        <InfoTooltip
+          align="right"
+          label="Pemetaan kategori terhadap regulasi"
+          title="Klasifikasi Regulasi"
+          content={
+            <p>
+              Arahkan kursor pada segmen grafik untuk melihat pemetaan kategori terhadap Pergub DKI
+              No. 77/2020 dan PP No. 81/2012.
+            </p>
+          }
+        />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2 my-2">
-        <div className="sm:col-span-6 h-[200px] relative">
+      <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 my-3">
+        <div className="sm:col-span-6 h-[196px] relative">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
@@ -107,12 +114,10 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
             </PieChart>
           </ResponsiveContainer>
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className="text-lg font-extrabold text-slate-900 tabular-nums">
+            <span className="text-lg font-bold text-slate-900 tabular-nums">
               {sortedPct.toFixed(1)}%
             </span>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-              Terpilah
-            </span>
+            <span className="text-[11px] font-medium text-emerald-700">Terpilah</span>
           </div>
         </div>
 
@@ -120,22 +125,19 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
           {chartData.map((item) => (
             <div
               key={item.key}
-              className="p-2 rounded-lg bg-slate-50 border border-slate-200/70 flex items-center justify-between text-xs"
+              className="px-2.5 py-2 rounded-xl bg-slate-50/80 border border-slate-200/60 flex items-center justify-between text-xs"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span
                   className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{ backgroundColor: item.color }}
                 />
-                <div className="truncate">
-                  <p className="font-bold text-slate-800 truncate">{item.label}</p>
-                  <p className="text-[10px] text-slate-500 truncate">{item.pergub77}</p>
-                </div>
+                <span className="font-semibold text-slate-800 truncate">{item.label}</span>
               </div>
               <div className="text-right tabular-nums shrink-0 ml-2">
-                <p className="font-extrabold text-slate-900">{item.pct.toFixed(1)}%</p>
+                <p className="font-bold text-slate-900">{item.pct.toFixed(1)}%</p>
                 <p className="text-[10px] text-slate-500">
-                  {item.kg.toLocaleString('id-ID')} kg • {item.m3.toFixed(1)} m³
+                  {item.kg.toLocaleString('id-ID')} kg
                 </p>
               </div>
             </div>
@@ -143,8 +145,8 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
         </div>
       </div>
 
-      <div className="pt-2.5 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
-        <span>Beban Residu ke TPST Bantargebang:</span>
+      <div className="pt-3 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
+        <span>Residu ke TPST Bantargebang</span>
         <strong className="text-slate-800 tabular-nums">
           {(100 - sortedPct).toFixed(1)}% ({totalsKg.residu.toLocaleString('id-ID')} kg)
         </strong>

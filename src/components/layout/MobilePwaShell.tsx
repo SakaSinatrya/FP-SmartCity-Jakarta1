@@ -6,7 +6,6 @@ import { useSmartWasteStore } from '../../store/useSmartWasteStore';
 interface NavTab {
   to: string;
   label: string;
-  subLabel?: string;
   icon: React.FC<{ className?: string }>;
   badge?: number;
   end?: boolean;
@@ -14,8 +13,7 @@ interface NavTab {
 
 interface MobilePwaShellProps {
   portalName: string;
-  roleBadge: string;
-  subtitle: string;
+  areaLabel: string;
   headerBgClass: string;
   tabs: NavTab[];
   children: React.ReactNode;
@@ -23,8 +21,7 @@ interface MobilePwaShellProps {
 
 export const MobilePwaShell: React.FC<MobilePwaShellProps> = ({
   portalName,
-  roleBadge,
-  subtitle,
+  areaLabel,
   headerBgClass,
   tabs,
   children,
@@ -34,23 +31,22 @@ export const MobilePwaShell: React.FC<MobilePwaShellProps> = ({
   const cleanMode = useSmartWasteStore((s) => s.cleanScreenshotMode);
 
   return (
-    <div className="min-h-[calc(100vh-42px)] bg-slate-100 py-0 sm:py-6 px-0 sm:px-4 flex flex-col items-center">
+    <div className="min-h-[calc(100vh-44px)] bg-slate-100/80 py-0 sm:py-6 px-0 sm:px-4 flex flex-col items-center">
       {!cleanMode && (
-        <div className="hidden sm:flex items-center justify-between w-full max-w-[480px] mb-3 px-1 text-xs text-slate-600">
-          <span>
-            Mode Pratinjau PWA: <strong>{framedDevice ? 'Bingkai Mobile/Tablet (460px)' : 'Lebar Penuh'}</strong>
-          </span>
+        <div className="hidden sm:flex items-center justify-between w-full max-w-[460px] mb-3 px-1 text-xs text-slate-500">
+          <span>Tampilan: {framedDevice ? 'Ponsel (460px)' : 'Lebar Penuh'}</span>
           <button
+            type="button"
             onClick={() => setFramedDevice((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 shadow-sm"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-medium hover:bg-slate-50 cursor-pointer"
           >
             {framedDevice ? (
               <>
-                <Maximize2 className="w-3.5 h-3.5" /> Lebar Penuh
+                <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" /> Lebar Penuh
               </>
             ) : (
               <>
-                <Smartphone className="w-3.5 h-3.5" /> Bingkai Mobile
+                <Smartphone className="w-3.5 h-3.5" aria-hidden="true" /> Bingkai Ponsel
               </>
             )}
           </button>
@@ -60,39 +56,36 @@ export const MobilePwaShell: React.FC<MobilePwaShellProps> = ({
       <div
         className={`w-full bg-[#F8FAFC] flex flex-col justify-between transition-all ${
           framedDevice
-            ? 'sm:max-w-[460px] sm:rounded-[28px] sm:border-[6px] sm:border-slate-800 sm:shadow-2xl overflow-hidden min-h-[780px]'
-            : 'max-w-3xl sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-md min-h-[760px]'
+            ? 'sm:max-w-[460px] sm:rounded-[28px] sm:border-[6px] sm:border-slate-800 sm:shadow-xl overflow-hidden min-h-[780px]'
+            : 'max-w-3xl sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-sm min-h-[760px]'
         }`}
       >
-        {/* Top PWA Status & App Bar */}
         <div>
-          <header className={`${headerBgClass} text-white px-5 pt-4 pb-4 shadow-sm`}>
-            <div className="flex items-center justify-between text-[11px] opacity-90 mb-2">
-              <span className="font-bold tracking-wide uppercase">{roleBadge}</span>
-              <span className="inline-flex items-center gap-1 font-semibold">
+          <header className={`${headerBgClass} text-white px-5 py-4`}>
+            <div className="flex items-center justify-between text-xs text-white/80 mb-1">
+              <span>{areaLabel}</span>
+              <span className="inline-flex items-center gap-1 font-medium">
                 {offlineMode ? (
                   <>
-                    <WifiOff className="w-3.5 h-3.5 text-amber-300" />
-                    <span className="text-amber-200">Offline Buffer</span>
+                    <WifiOff className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
+                    <span className="text-amber-200">Offline</span>
                   </>
                 ) : (
                   <>
-                    <Wifi className="w-3.5 h-3.5 text-emerald-300" />
-                    <span>Terhubung TLS</span>
+                    <Wifi className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+                    <span>Online</span>
                   </>
                 )}
               </span>
             </div>
-            <h1 className="text-lg font-extrabold tracking-tight leading-snug">{portalName}</h1>
-            <p className="text-xs text-white/85 mt-0.5">{subtitle}</p>
+            <h1 className="text-lg font-bold tracking-tight">{portalName}</h1>
           </header>
 
-          {/* Body Content */}
           <div className="p-4 space-y-4 pb-6">{children}</div>
         </div>
 
-        {/* High-Contrast Bottom Navigation (>= 56px touch targets) */}
-        <nav className="sticky bottom-0 bg-white border-t border-slate-200 grid grid-cols-2 px-2 py-1.5 shadow-[0_-4px_12px_rgba(15,23,42,0.04)]">
+        {/* Clean Bottom Navigation (>= 52px touch targets) */}
+        <nav className="sticky bottom-0 bg-white border-t border-slate-200 grid grid-cols-2 px-2 py-2">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             return (
@@ -101,24 +94,19 @@ export const MobilePwaShell: React.FC<MobilePwaShellProps> = ({
                 to={tab.to}
                 end={tab.end}
                 className={({ isActive }) =>
-                  `min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-0.5 px-2 py-1.5 font-bold text-xs transition-colors relative ${
+                  `min-h-[48px] rounded-xl flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold transition-colors ${
                     isActive
-                      ? 'bg-teal-50 text-[#0F766E] border border-teal-200'
+                      ? 'bg-teal-50 text-[#0F766E]'
                       : 'text-slate-600 hover:bg-slate-50'
                   }`
                 }
               >
-                <div className="relative flex items-center gap-1.5">
-                  <Icon className="w-4 h-4" />
-                  <span>{tab.label}</span>
-                  {tab.badge !== undefined && tab.badge > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-red-600 text-white tabular-nums">
-                      {tab.badge}
-                    </span>
-                  )}
-                </div>
-                {tab.subLabel && (
-                  <span className="text-[10px] font-medium text-slate-400">{tab.subLabel}</span>
+                <Icon className="w-4 h-4" aria-hidden="true" />
+                <span>{tab.label}</span>
+                {tab.badge !== undefined && tab.badge > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white tabular-nums">
+                    {tab.badge}
+                  </span>
                 )}
               </NavLink>
             );

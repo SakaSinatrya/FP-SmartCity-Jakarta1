@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import { convertKgToVolumeM3, WASTE_CATEGORIES } from '../../constants/wasteCategories';
 import { DailyWasteHistory, DensityFactors } from '../../types';
+import { InfoTooltip } from '../common/InfoTooltip';
 
 interface VolumeTrendChartProps {
   history: DailyWasteHistory[];
@@ -44,7 +45,6 @@ export const VolumeTrendChart: React.FC<VolumeTrendChartProps> = ({
       if (unit === 'kg') {
         return {
           date: shortDate,
-          fullDate: date,
           Organik: Number(val.organik.toFixed(1)),
           Anorganik: Number(val.anorganik.toFixed(1)),
           B3: Number(val.b3.toFixed(1)),
@@ -53,7 +53,6 @@ export const VolumeTrendChart: React.FC<VolumeTrendChartProps> = ({
       }
       return {
         date: shortDate,
-        fullDate: date,
         Organik: convertKgToVolumeM3(val.organik, 'organik', densityFactors),
         Anorganik: convertKgToVolumeM3(val.anorganik, 'anorganik', densityFactors),
         B3: convertKgToVolumeM3(val.b3, 'b3', densityFactors),
@@ -62,32 +61,42 @@ export const VolumeTrendChart: React.FC<VolumeTrendChartProps> = ({
     });
 
   return (
-    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm flex flex-col h-full">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <div>
-          <h3 className="text-sm font-extrabold text-slate-900">
-            Tren Timbulan Harian per Kategori Sampah
-          </h3>
-          <p className="text-xs text-slate-500">
-            Akumulasi data tervalidasi LoRaWAN (D1) • Kode warna standar 4 kategori
-          </p>
+    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 flex flex-col h-full">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+        <div className="flex items-center gap-1.5">
+          <h3 className="text-sm font-bold text-slate-900">Tren Timbulan Harian</h3>
+          <InfoTooltip
+            align="left"
+            label="Info faktor konversi volume tren harian"
+            title="Konversi Berat ke Volume"
+            content={
+              <p>
+                Volume (m³) dihitung dari berat (kg) dibagi faktor massa jenis: Organik{' '}
+                {densityFactors.organik}, Anorganik {densityFactors.anorganik}, B3{' '}
+                {densityFactors.b3}, Residu {densityFactors.residu} kg/m³.
+              </p>
+            }
+          />
         </div>
+
         <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
           <button
+            type="button"
             onClick={() => setUnit('kg')}
-            className={`px-2.5 py-1 rounded-md font-bold transition-colors ${
+            className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
               unit === 'kg' ? 'bg-white text-[#0F766E] shadow-sm' : 'text-slate-600'
             }`}
           >
-            Berat (kg)
+            kg
           </button>
           <button
+            type="button"
             onClick={() => setUnit('m3')}
-            className={`px-2.5 py-1 rounded-md font-bold transition-colors ${
+            className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
               unit === 'm3' ? 'bg-white text-[#0F766E] shadow-sm' : 'text-slate-600'
             }`}
           >
-            Volume (m³)
+            m³
           </button>
         </div>
       </div>
@@ -120,24 +129,9 @@ export const VolumeTrendChart: React.FC<VolumeTrendChartProps> = ({
               ]}
             />
             <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
-            <Bar
-              dataKey="Organik"
-              stackId="a"
-              fill={WASTE_CATEGORIES[0].colorHex}
-              radius={[0, 0, 0, 0]}
-            />
-            <Bar
-              dataKey="Anorganik"
-              stackId="a"
-              fill={WASTE_CATEGORIES[1].colorHex}
-              radius={[0, 0, 0, 0]}
-            />
-            <Bar
-              dataKey="B3"
-              stackId="a"
-              fill={WASTE_CATEGORIES[2].colorHex}
-              radius={[0, 0, 0, 0]}
-            />
+            <Bar dataKey="Organik" stackId="a" fill={WASTE_CATEGORIES[0].colorHex} />
+            <Bar dataKey="Anorganik" stackId="a" fill={WASTE_CATEGORIES[1].colorHex} />
+            <Bar dataKey="B3" stackId="a" fill={WASTE_CATEGORIES[2].colorHex} />
             <Bar
               dataKey="Residu"
               stackId="a"

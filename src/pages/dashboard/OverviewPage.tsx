@@ -1,16 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Activity,
   ArrowUpRight,
   BellRing,
-  Clock,
   Filter,
   Recycle,
   Scale,
-  ShieldCheck,
   Truck,
 } from 'lucide-react';
+import { InfoTooltip } from '../../components/common/InfoTooltip';
 import { CategoryDonutChart } from '../../components/dashboard/CategoryDonutChart';
 import { LiveAlertsPanel } from '../../components/dashboard/LiveAlertsPanel';
 import { RecentWeighingTable } from '../../components/dashboard/RecentWeighingTable';
@@ -180,54 +178,57 @@ export const OverviewPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Top Header & Global Filters */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-[#E2E8F0] shadow-sm">
-        <div>
-          <div className="flex flex-wrap items-center gap-2 mb-1.5">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <Clock className="w-3 h-3" /> Diperbarui 2 menit lalu • Target ≤15 menit
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 tabular-nums">
-              <Activity className="w-3 h-3" /> Uptime {d3.gateway.uptime_30d_pct}% • Target ≥99%
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
-              <ShieldCheck className="w-3 h-3" /> Galat Load Cell C3 ≤ ±2%
-            </span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-            Pemantauan Volume, Komposisi & Peringatan Dini TPS
+      {/* Clean Page Header & Global Filters */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Pemantauan Sampah TPS
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Kota Administrasi Jakarta Pusat (Pilot Kec. Cempaka Putih & Kec. Kemayoran) • Data
-            Operasional Anonim (D1)
-          </p>
+          <InfoTooltip
+            align="left"
+            size="md"
+            label="Informasi kesegaran data, akurasi sensor, dan privasi"
+            title="Parameter Layanan & Data"
+            content={
+              <>
+                <p>Diperbarui 2 menit lalu (target kesegaran data ≤15 menit).</p>
+                <p>Ketersediaan jaringan 30 hari: {d3.gateway.uptime_30d_pct}% (target ≥99%).</p>
+                <p>Akurasi kalibrasi timbangan ≤ ±2% (rentang 0,5 – 500 kg).</p>
+                <p>
+                  Seluruh angka operasional bersifat agregat anonim sesuai UU No. 27/2022 (UU PDP).
+                </p>
+              </>
+            }
+          />
         </div>
 
         {/* Filter Controls */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
+          <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs">
+            <Filter className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
             <select
+              aria-label="Filter Kecamatan"
               value={kecamatanFilter}
               onChange={(e) => {
                 setKecamatanFilter(e.target.value as 'ALL' | 'Cempaka Putih' | 'Kemayoran');
                 setTpsFilter('ALL');
               }}
-              className="bg-transparent font-semibold text-slate-700 focus:outline-none"
+              className="bg-transparent font-medium text-slate-700 focus:outline-none cursor-pointer"
             >
-              <option value="ALL">Semua Kecamatan (2)</option>
-              <option value="Cempaka Putih">Kec. Cempaka Putih</option>
-              <option value="Kemayoran">Kec. Kemayoran</option>
+              <option value="ALL">Semua Kecamatan</option>
+              <option value="Cempaka Putih">Cempaka Putih</option>
+              <option value="Kemayoran">Kemayoran</option>
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+          <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs">
             <select
+              aria-label="Filter Stasiun TPS"
               value={tpsFilter}
               onChange={(e) => setTpsFilter(e.target.value)}
-              className="bg-transparent font-semibold text-slate-700 focus:outline-none"
+              className="bg-transparent font-medium text-slate-700 focus:outline-none cursor-pointer"
             >
-              <option value="ALL">Semua TPS Uji Coba (3 TPS)</option>
+              <option value="ALL">Semua TPS (3)</option>
               {d3.master_tps.map((t) => (
                 <option key={t.tps_id} value={t.tps_id}>
                   {t.name}
@@ -236,7 +237,7 @@ export const OverviewPage: React.FC = () => {
             </select>
           </div>
 
-          <div className="inline-flex rounded-xl border border-slate-200 p-0.5 bg-slate-50 text-xs">
+          <div className="inline-flex rounded-xl border border-slate-200 p-0.5 bg-white text-xs">
             {(
               [
                 { val: 1, label: 'Hari Ini' },
@@ -246,10 +247,11 @@ export const OverviewPage: React.FC = () => {
             ).map((opt) => (
               <button
                 key={opt.val}
+                type="button"
                 onClick={() => setRangeDays(opt.val)}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
+                className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
                   rangeDays === opt.val
-                    ? 'bg-[#0F766E] text-white shadow-sm'
+                    ? 'bg-[#0F766E] text-white'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -262,29 +264,22 @@ export const OverviewPage: React.FC = () => {
 
       {/* 4 Summary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">
-              Total Timbulan Hari Ini
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-teal-50 text-[#0F766E] flex items-center justify-center">
-              <Scale className="w-5 h-5" />
-            </div>
+            <span className="text-xs font-medium text-slate-500">Timbulan Hari Ini</span>
+            <Scale className="w-4 h-4 text-[#0F766E]" aria-hidden="true" />
           </div>
           <div className="flex items-baseline gap-2 tabular-nums">
-            <span className="text-2xl font-extrabold text-slate-900">
+            <span className="text-2xl font-bold text-slate-900">
               {todayStats.todayTotalKg.toLocaleString('id-ID', { maximumFractionDigits: 1 })} kg
             </span>
-            <span className="text-xs font-bold text-slate-500">
-              ({(todayStats.todayTotalKg / 1000).toFixed(2)} ton)
-            </span>
           </div>
-          <div className="mt-2 flex items-center justify-between text-xs">
-            <span className="font-semibold text-teal-800 bg-teal-50 px-2 py-0.5 rounded tabular-nums">
+          <div className="mt-2.5 flex items-center justify-between text-xs tabular-nums">
+            <span className="font-medium text-teal-800">
               ≈ {todayStats.todayVolumeM3.toFixed(2)} m³
             </span>
             <span
-              className={`font-bold tabular-nums ${
+              className={`font-semibold ${
                 todayStats.deltaPct >= 0 ? 'text-amber-700' : 'text-emerald-700'
               }`}
             >
@@ -294,83 +289,64 @@ export const OverviewPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">
-              Proporsi Sampah Terpilah
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <Recycle className="w-5 h-5" />
-            </div>
+            <span className="text-xs font-medium text-slate-500">Proporsi Terpilah</span>
+            <Recycle className="w-4 h-4 text-emerald-600" aria-hidden="true" />
           </div>
           <div className="flex items-baseline gap-2 tabular-nums">
-            <span className="text-2xl font-extrabold text-emerald-700">
+            <span className="text-2xl font-bold text-emerald-700">
               {sortedPercentage.toFixed(1)}%
             </span>
-            <span className="text-xs font-medium text-slate-500">Org + Ano + B3</span>
+            <span className="text-xs text-slate-400">Target ≥70%</span>
           </div>
-          <div className="mt-2.5">
-            <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-              <div
-                className="h-full bg-emerald-500 rounded-full"
-                style={{ width: `${Math.min(100, sortedPercentage)}%` }}
-              />
-            </div>
-            <p className="text-[11px] text-slate-500 mt-1.5 flex justify-between">
-              <span>Reduksi beban Bantargebang</span>
-              <strong className="text-slate-700">Target Pilot ≥70%</strong>
-            </p>
+          <div className="mt-3 w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+            <div
+              className="h-full bg-emerald-500 rounded-full"
+              style={{ width: `${Math.min(100, sortedPercentage)}%` }}
+            />
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">
-              Status Kapasitas {tpsStatusCards.length} TPS
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <Truck className="w-5 h-5" />
-            </div>
+            <span className="text-xs font-medium text-slate-500">Status TPS</span>
+            <Truck className="w-4 h-4 text-amber-600" aria-hidden="true" />
           </div>
-          <div className="grid grid-cols-3 gap-2 tabular-nums">
-            <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
-              <p className="text-lg font-extrabold text-emerald-700">{statusCounts.normal}</p>
-              <p className="text-[10px] font-bold text-emerald-800">Normal</p>
+          <div className="grid grid-cols-3 gap-2 tabular-nums text-center">
+            <div className="py-1.5 rounded-xl bg-emerald-50">
+              <p className="text-lg font-bold text-emerald-700">{statusCounts.normal}</p>
+              <p className="text-[10px] font-medium text-emerald-800">Normal</p>
             </div>
-            <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-center">
-              <p className="text-lg font-extrabold text-amber-700">{statusCounts.warning}</p>
-              <p className="text-[10px] font-bold text-amber-800">Waspada</p>
+            <div className="py-1.5 rounded-xl bg-amber-50">
+              <p className="text-lg font-bold text-amber-700">{statusCounts.warning}</p>
+              <p className="text-[10px] font-medium text-amber-800">Waspada</p>
             </div>
-            <div className="p-2 rounded-xl bg-red-50 border border-red-200 text-center">
-              <p className="text-lg font-extrabold text-red-700">{statusCounts.critical}</p>
-              <p className="text-[10px] font-bold text-red-800">Kritis ≥95%</p>
+            <div className="py-1.5 rounded-xl bg-red-50">
+              <p className="text-lg font-bold text-red-700">{statusCounts.critical}</p>
+              <p className="text-[10px] font-medium text-red-800">Kritis</p>
             </div>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">
-              Peringatan & Laporan Aktif
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
-              <BellRing className="w-5 h-5" />
-            </div>
+            <span className="text-xs font-medium text-slate-500">Peringatan Aktif</span>
+            <BellRing className="w-4 h-4 text-red-600" aria-hidden="true" />
           </div>
           <div className="flex items-baseline gap-2 tabular-nums">
-            <span className="text-2xl font-extrabold text-red-600">{unacknowledgedCount}</span>
-            <span className="text-xs font-semibold text-slate-600">peringatan belum ditangani</span>
+            <span className="text-2xl font-bold text-red-600">{unacknowledgedCount}</span>
+            <span className="text-xs text-slate-500">perlu ditindaklanjuti</span>
           </div>
-          <div className="mt-2 flex items-center justify-between text-xs">
+          <div className="mt-2.5 flex items-center justify-between text-xs">
             <span className="text-slate-500">
-              Tiket warga aktif:{' '}
-              <strong className="text-slate-800">{openCitizenReportsCount}</strong>
+              Laporan warga: <strong className="text-slate-800">{openCitizenReportsCount}</strong>
             </span>
             <Link
               to="/dashboard/rekap-format6"
-              className="inline-flex items-center gap-0.5 font-bold text-[#0F766E] hover:underline"
+              className="inline-flex items-center gap-0.5 font-semibold text-[#0F766E] hover:underline"
             >
-              Ekspor Format 6 <ArrowUpRight className="w-3.5 h-3.5" />
+              Ekspor <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </div>
         </div>
@@ -386,10 +362,10 @@ export const OverviewPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Real-Time Status Cards of the 3 Pilot TPS */}
+      {/* Real-Time Status Cards of TPS */}
       <TpsStatusCardGrid cards={tpsStatusCards} offlineMode={offlineMode} />
 
-      {/* Bottom Split: Live Alerts Feed & Recent Weighing Table */}
+      {/* Bottom Split: Live Alerts & Recent Weighings */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         <div className="xl:col-span-6">
           <LiveAlertsPanel

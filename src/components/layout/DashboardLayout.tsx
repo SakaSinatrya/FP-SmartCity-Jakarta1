@@ -1,16 +1,14 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
-  Activity,
   BarChart3,
   FileSpreadsheet,
-  Lock,
   Radio,
-  Server,
   ShieldCheck,
   Sliders,
 } from 'lucide-react';
 import { useSmartWasteStore } from '../../store/useSmartWasteStore';
+import { InfoTooltip } from '../common/InfoTooltip';
 
 interface DashboardLayoutProps {
   portalType: 'dashboard' | 'admin';
@@ -34,164 +32,132 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ portalType, ch
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] text-slate-900">
       {/* Sidebar */}
-      <aside className="w-64 bg-white border-r border-[#E2E8F0] shrink-0 hidden lg:flex flex-col justify-between">
+      <aside className="w-64 bg-white border-r border-slate-200/80 shrink-0 hidden lg:flex flex-col justify-between">
         <div>
           {/* Brand Header */}
-          <div className="p-5 border-b border-slate-200">
+          <div className="px-5 py-5 border-b border-slate-100">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0F766E] to-[#1E3A8A] flex items-center justify-center text-white shadow-sm">
-                <Radio className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-xl bg-[#0F766E] flex items-center justify-center text-white">
+                <Radio className="w-4 h-4" aria-hidden="true" />
               </div>
               <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-extrabold text-base tracking-tight text-slate-900">
-                    SIPILAH
-                  </span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">
-                    JAKPUS
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 font-medium">
-                  Smart Waste LoRaWAN TPS
-                </p>
+                <p className="font-bold text-sm tracking-tight text-slate-900">SIPILAH Jakpus</p>
+                <p className="text-[11px] text-slate-500">Pemantauan Sampah TPS</p>
               </div>
             </div>
           </div>
 
           {/* Navigation */}
-          <div className="p-3.5 space-y-6">
+          <div className="p-4 space-y-6">
             {portalType === 'dashboard' ? (
-              <div>
-                <p className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Portal Pimpinan (E4)
-                </p>
-                <nav className="space-y-1">
-                  <NavLink
-                    to="/dashboard"
-                    end
-                    className={({ isActive }) =>
-                      `flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
-                        isActive
-                          ? 'bg-teal-50 text-[#0F766E] border border-teal-200/80'
-                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                      }`
-                    }
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <BarChart3 className="w-4 h-4" />
-                      <span>Pemantauan Utama</span>
+              <nav className="space-y-1" aria-label="Navigasi Dashboard">
+                <NavLink
+                  to="/dashboard"
+                  end
+                  className={({ isActive }) =>
+                    `flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                      isActive
+                        ? 'bg-teal-50 text-[#0F766E] font-semibold'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`
+                  }
+                >
+                  <span className="flex items-center gap-2.5">
+                    <BarChart3 className="w-4 h-4" aria-hidden="true" />
+                    <span>Ringkasan TPS</span>
+                  </span>
+                  {unackAlerts > 0 && (
+                    <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-red-50 text-red-700 tabular-nums">
+                      {unackAlerts}
                     </span>
-                    {unackAlerts > 0 && (
-                      <span className="px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-red-100 text-red-700 tabular-nums">
-                        {unackAlerts}
-                      </span>
-                    )}
-                  </NavLink>
+                  )}
+                </NavLink>
 
-                  <NavLink
-                    to="/dashboard/rekap-format6"
-                    className={({ isActive }) =>
-                      `flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
-                        isActive
-                          ? 'bg-teal-50 text-[#0F766E] border border-teal-200/80'
-                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                      }`
-                    }
-                  >
-                    <FileSpreadsheet className="w-4 h-4" />
-                    <span>Rekap Wilayah & Format 6</span>
-                  </NavLink>
-                </nav>
-              </div>
+                <NavLink
+                  to="/dashboard/rekap-format6"
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                      isActive
+                        ? 'bg-teal-50 text-[#0F766E] font-semibold'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`
+                  }
+                >
+                  <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+                  <span>Rekap & Ekspor</span>
+                </NavLink>
+              </nav>
             ) : (
-              <div>
-                <p className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Administrasi Sistem (E6)
-                </p>
-                <nav className="space-y-1">
-                  <NavLink
-                    to="/admin"
-                    className={({ isActive }) =>
-                      `flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
-                        isActive
-                          ? 'bg-blue-50 text-[#1E3A8A] border border-blue-200/80'
-                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                      }`
-                    }
-                  >
-                    <Sliders className="w-4 h-4" />
-                    <span>IoT Simulator & Master D3</span>
-                  </NavLink>
-                </nav>
-              </div>
+              <nav className="space-y-1" aria-label="Navigasi Admin">
+                <NavLink
+                  to="/admin"
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                      isActive
+                        ? 'bg-blue-50 text-[#1E3A8A] font-semibold'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`
+                  }
+                >
+                  <Sliders className="w-4 h-4" aria-hidden="true" />
+                  <span>Sistem & Perangkat</span>
+                </NavLink>
+              </nav>
             )}
 
-            {/* System Architecture & Security Compliance Box */}
-            <div className="mx-1 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            {/* Compact System Status */}
+            <div className="px-3 py-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                  <Activity className="w-3.5 h-3.5 text-teal-700" /> Kesehatan Jaringan
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      offlineMode ? 'bg-amber-500' : 'bg-emerald-500'
+                    }`}
+                  />
+                  {offlineMode ? 'Mode Buffer Lokal' : 'Jaringan Sensor Aktif'}
                 </span>
-                <span
-                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                    offlineMode
-                      ? 'bg-amber-100 text-amber-800'
-                      : 'bg-emerald-100 text-emerald-800'
-                  }`}
-                >
-                  {offlineMode ? 'BUFFERING' : 'ONLINE'}
-                </span>
+                <InfoTooltip
+                  label="Informasi infrastruktur server dan kepatuhan privasi"
+                  title="Infrastruktur & Kepatuhan Data"
+                  align="left"
+                  content={
+                    <>
+                      <p>Gateway: {gateway.model} ({gateway.frequency_plan})</p>
+                      <p>Ketersediaan 30 hari: {gateway.uptime_30d_pct}% (Target ≥99%)</p>
+                      <p>Lokasi Server: {gateway.hosting_region} ({gateway.tls_version})</p>
+                      <p>
+                        Privasi UU PDP: Data operasional TPS (D1) dipisahkan dari data pribadi
+                        warga (D2).
+                      </p>
+                    </>
+                  }
+                />
               </div>
-
-              <div className="text-[11px] text-slate-600 space-y-1">
-                <p className="flex items-center justify-between">
-                  <span>Gateway:</span>
-                  <strong className="font-semibold text-slate-800">RAK7289V2</strong>
-                </p>
-                <p className="flex items-center justify-between">
-                  <span>Frekuensi:</span>
-                  <strong className="font-semibold text-slate-800">AS923 (920MHz)</strong>
-                </p>
-                <p className="flex items-center justify-between">
-                  <span>Uptime 30 Hari:</span>
-                  <strong className="font-semibold text-emerald-700 tabular-nums">
-                    {gateway.uptime_30d_pct}%
-                  </strong>
-                </p>
-              </div>
-
-              <div className="pt-2 border-t border-slate-200 space-y-1 text-[10px] text-slate-500">
-                <p className="flex items-center gap-1 font-medium text-slate-700">
-                  <Server className="w-3 h-3 text-teal-700 shrink-0" />
-                  <span>Server: Jakarta (ID-JKT-DC1)</span>
-                </p>
-                <p className="flex items-center gap-1">
-                  <Lock className="w-3 h-3 text-teal-700 shrink-0" />
-                  <span>UU PDP: D1 Anonim ≠ D2 Pribadi</span>
-                </p>
-              </div>
+              <p className="text-[11px] text-slate-500 tabular-nums">
+                Uptime {gateway.uptime_30d_pct}% • Jakarta Pusat
+              </p>
             </div>
           </div>
         </div>
 
         {/* Active Profile Footer */}
-        <div className="p-4 border-t border-slate-200 bg-slate-50/70">
-          <div className="flex items-start gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[#0F766E] text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+        <div className="p-4 border-t border-slate-100">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-slate-900 text-white font-semibold text-xs flex items-center justify-center shrink-0">
               {activeAccount?.name.slice(0, 2).toUpperCase() || 'JP'}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-slate-900 truncate">{activeAccount?.name}</p>
-              <p className="text-[11px] text-slate-500 truncate">{activeAccount?.title}</p>
-              <div className="mt-1.5 flex items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <ShieldCheck className="w-3 h-3" /> MFA Aktif
+              <p className="text-xs font-semibold text-slate-900 truncate">{activeAccount?.name}</p>
+              <div className="flex items-center justify-between mt-0.5">
+                <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700">
+                  <ShieldCheck className="w-3 h-3" aria-hidden="true" /> Terverifikasi
                 </span>
                 <button
+                  type="button"
                   onClick={() => navigate('/login')}
-                  className="text-[10px] font-semibold text-teal-700 hover:underline"
+                  className="text-[11px] font-medium text-slate-500 hover:text-teal-700 cursor-pointer"
                 >
-                  Ganti Akun
+                  Ganti akun
                 </button>
               </div>
             </div>
@@ -201,34 +167,33 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ portalType, ch
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Mobile sub-navigation when viewed on small screens */}
         {portalType === 'dashboard' && (
-          <div className="lg:hidden bg-white border-b border-slate-200 px-4 py-2 flex items-center gap-2 overflow-x-auto">
+          <div className="lg:hidden bg-white border-b border-slate-200 px-4 py-2.5 flex items-center gap-2 overflow-x-auto">
             <NavLink
               to="/dashboard"
               end
               className={({ isActive }) =>
-                `px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${
-                  isActive ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700'
+                `px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap ${
+                  isActive ? 'bg-[#0F766E] text-white' : 'bg-slate-100 text-slate-700'
                 }`
               }
             >
-              6.1 Pemantauan Utama
+              Ringkasan TPS
             </NavLink>
             <NavLink
               to="/dashboard/rekap-format6"
               className={({ isActive }) =>
-                `px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${
-                  isActive ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700'
+                `px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap ${
+                  isActive ? 'bg-[#0F766E] text-white' : 'bg-slate-100 text-slate-700'
                 }`
               }
             >
-              6.2 Rekap & Ekspor Format 6
+              Rekap & Ekspor
             </NavLink>
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 xl:p-7 max-w-[1520px] w-full mx-auto">
+        <main className="flex-1 p-5 sm:p-7 xl:p-8 max-w-[1440px] w-full mx-auto">
           {children}
         </main>
       </div>
