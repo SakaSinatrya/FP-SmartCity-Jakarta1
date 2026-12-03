@@ -7,9 +7,9 @@ import {
   Play,
   Truck,
 } from 'lucide-react';
-import { CATEGORY_MAP, convertKgToVolumeM3 } from '../../data/wasteMapping';
+import { CATEGORY_MAP, convertKgToVolumeM3 } from '../../constants/wasteCategories';
 import { useSmartWasteStore } from '../../store/useSmartWasteStore';
-import { ScheduleStatus } from '../../types/smartWaste';
+import { ScheduleStatus } from '../../types';
 
 export const SchedulePage: React.FC = () => {
   const d1 = useSmartWasteStore((s) => s.d1);

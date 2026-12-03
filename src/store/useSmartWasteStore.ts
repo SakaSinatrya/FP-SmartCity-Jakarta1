@@ -1,12 +1,11 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { createInitialSeedData } from '../data/seedData';
-import { CATEGORY_MAP } from '../data/wasteMapping';
+import { createInitialSeedData } from '../data';
+import { CATEGORY_MAP } from '../constants/wasteCategories';
 import { evaluateCapacityAlert, evaluateHandoverMismatch } from '../services/alertEngine';
 import { ExportPeriod, TargetExternalSystem } from '../services/format6Exporter';
 import { processTelemetryIngest } from '../services/ingestEngine';
 import {
-  AuditLogEntry,
   BufferedLoRaPacket,
   CitizenIssueType,
   CitizenReportStatus,
@@ -18,7 +17,8 @@ import {
   ToastNotification,
   UserRole,
   WasteCategory,
-} from '../types/smartWaste';
+} from '../types';
+import { makeAuditEntry } from './auditHelper';
 
 export interface LastIngestSummary {
   accepted: boolean;
@@ -121,25 +121,6 @@ interface SmartWasteState {
     targetSystem: TargetExternalSystem,
     rowCount: number
   ) => void;
-}
-
-function makeAuditEntry(
-  seq: number,
-  actor_id: string,
-  actor_role: UserRole | 'system_ingest',
-  action: string,
-  target: string,
-  detail: string
-): AuditLogEntry {
-  return {
-    log_id: `AUD-${9006 + seq}`,
-    actor_id,
-    actor_role,
-    action,
-    target,
-    detail,
-    timestamp: new Date().toISOString(),
-  };
 }
 
 const initialSeed = createInitialSeedData();

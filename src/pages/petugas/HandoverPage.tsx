@@ -9,10 +9,10 @@ import {
   Sparkles,
   Truck,
 } from 'lucide-react';
-import { CATEGORY_MAP, convertKgToVolumeM3, WASTE_CATEGORIES } from '../../data/wasteMapping';
+import { CATEGORY_MAP, convertKgToVolumeM3, WASTE_CATEGORIES } from '../../constants/wasteCategories';
 import { evaluateHandoverMismatch } from '../../services/alertEngine';
 import { useSmartWasteStore } from '../../store/useSmartWasteStore';
-import { WasteCategory } from '../../types/smartWaste';
+import { WasteCategory } from '../../types';
 
 const MISMATCH_REASONS = [
   'Sebagian muatan basah/menyusut karena air lindi di bak TPS',

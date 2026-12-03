@@ -1,5 +1,5 @@
-import { convertKgToVolumeM3 } from '../data/wasteMapping';
-import { D1OperationalStore, D3MasterStore } from '../types/smartWaste';
+import { convertKgToVolumeM3 } from '../constants/wasteCategories';
+import { D1OperationalStore, D3MasterStore } from '../types';
 
 export type ExportPeriod = 'harian' | 'mingguan' | 'bulanan';
 export type TargetExternalSystem = 'BPS-RW' | 'Pesapa Kawan' | 'SIPSN';
@@ -25,9 +25,7 @@ export interface Format6Row {
 
 /**
  * Proses 5.0 — Generator Laporan Berjenjang Format 6 (Pergub DKI No. 77/2020)
- * Kepatuhan UU PDP No. 27/2022:
- * - HANYA mengakses D1 (Operasional Anonim) dan D3 (Master). Tidak pernah membaca D2!
- * - Menerapkan ambang minimum rumah tangga per RW (k-anonymity) sebelum membuka angka partisipasi.
+ * Kepatuhan UU PDP No. 27/2022: HANYA mengakses D1 dan D3 (tanpa PII D2).
  */
 export function buildFormat6Rows(
   d1: D1OperationalStore,
@@ -43,7 +41,6 @@ export function buildFormat6Rows(
       ? allDates[allDates.length - 1] || '2026-12-03'
       : `${allDates[Math.max(0, allDates.length - daysLimit)]}_sd_${allDates[allDates.length - 1]}`;
 
-  // Count how many RWs share each TPS to distribute TPS operational tonnage proportionally by RW households
   const rwFiltered = d1.rw_compliance.filter(
     (rw) => kecamatanFilter === 'ALL' || rw.kecamatan === kecamatanFilter
   );
@@ -71,7 +68,6 @@ export function buildFormat6Rows(
       rits += h.verified_rits;
     });
 
-    // Include live intraday delta for today if period includes today
     organik_kg = Number(organik_kg.toFixed(1));
     anorganik_kg = Number(anorganik_kg.toFixed(1));
     b3_kg = Number(b3_kg.toFixed(1));

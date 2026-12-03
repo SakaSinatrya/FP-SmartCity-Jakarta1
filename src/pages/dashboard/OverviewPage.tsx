@@ -2,24 +2,26 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
-  AlertTriangle,
   ArrowUpRight,
   BellRing,
-  CheckCircle2,
   Clock,
-  FileSpreadsheet,
   Filter,
-  Radio,
   Recycle,
   Scale,
   ShieldCheck,
   Truck,
 } from 'lucide-react';
-import { CategoryDonutChart } from '../../components/charts/CategoryDonutChart';
-import { VolumeTrendChart } from '../../components/charts/VolumeTrendChart';
-import { CATEGORY_MAP, convertKgToVolumeM3 } from '../../data/wasteMapping';
+import { CategoryDonutChart } from '../../components/dashboard/CategoryDonutChart';
+import { LiveAlertsPanel } from '../../components/dashboard/LiveAlertsPanel';
+import { RecentWeighingTable } from '../../components/dashboard/RecentWeighingTable';
+import {
+  TpsStatusCardGrid,
+  TpsStatusCardItem,
+} from '../../components/dashboard/TpsStatusCardGrid';
+import { VolumeTrendChart } from '../../components/dashboard/VolumeTrendChart';
+import { convertKgToVolumeM3 } from '../../constants/wasteCategories';
 import { useSmartWasteStore } from '../../store/useSmartWasteStore';
-import { WasteCategory } from '../../types/smartWaste';
+import { WasteCategory } from '../../types';
 
 export const OverviewPage: React.FC = () => {
   const d1 = useSmartWasteStore((s) => s.d1);
@@ -65,7 +67,6 @@ export const OverviewPage: React.FC = () => {
     );
   }, [d1.daily_history, activeTpsIds, selectedDates]);
 
-  // Today's KPI & vs Yesterday comparison
   const todayStats = useMemo(() => {
     const todayRows = d1.daily_history.filter(
       (h) => activeTpsIds.has(h.tps_id) && h.date === latestDate
@@ -101,15 +102,9 @@ export const OverviewPage: React.FC = () => {
 
     const deltaPct = ((todayTotalKg - yestTotalKg) / yestTotalKg) * 100;
 
-    return {
-      todayTotalKg,
-      todayVolumeM3,
-      deltaPct,
-      todayByCat,
-    };
+    return { todayTotalKg, todayVolumeM3, deltaPct };
   }, [d1.daily_history, activeTpsIds, latestDate, prevDate, d3.density_factors]);
 
-  // Composition across selected range
   const rangeTotalsByCat = useMemo(() => {
     return filteredHistory.reduce(
       (acc, r) => ({
@@ -129,11 +124,12 @@ export const OverviewPage: React.FC = () => {
       rangeTotalsByCat.b3 +
       rangeTotalsByCat.residu;
     if (total <= 0) return 0;
-    return ((rangeTotalsByCat.organik + rangeTotalsByCat.anorganik + rangeTotalsByCat.b3) / total) * 100;
+    return (
+      ((rangeTotalsByCat.organik + rangeTotalsByCat.anorganik + rangeTotalsByCat.b3) / total) * 100
+    );
   }, [rangeTotalsByCat]);
 
-  // Capacity breakdown across the 3 TPS
-  const tpsStatusCards = useMemo(() => {
+  const tpsStatusCards = useMemo<TpsStatusCardItem[]>(() => {
     return filteredTpsList.map((tps) => {
       const w = d1.current_tps_weights[tps.tps_id] || {
         organik: 0,
@@ -154,25 +150,18 @@ export const OverviewPage: React.FC = () => {
       if (pct >= tps.critical_threshold_pct) level = 'critical';
       else if (pct >= tps.warning_threshold_pct) level = 'warning';
 
-      return {
-        tps,
-        weights: w,
-        currentKg,
-        currentM3,
-        pct,
-        level,
-        node,
-      };
+      return { tps, weights: w, currentKg, currentM3, pct, level, node };
     });
   }, [filteredTpsList, d1.current_tps_weights, d3.density_factors, d3.device_nodes]);
 
-  const statusCounts = useMemo(() => {
-    return {
+  const statusCounts = useMemo(
+    () => ({
       normal: tpsStatusCards.filter((c) => c.level === 'normal').length,
       warning: tpsStatusCards.filter((c) => c.level === 'warning').length,
       critical: tpsStatusCards.filter((c) => c.level === 'critical').length,
-    };
-  }, [tpsStatusCards]);
+    }),
+    [tpsStatusCards]
+  );
 
   const activeAlerts = useMemo(
     () => d1.alerts.filter((a) => activeTpsIds.has(a.tps_id)),
@@ -273,7 +262,6 @@ export const OverviewPage: React.FC = () => {
 
       {/* 4 Summary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* KPI 1: Total Timbulan Hari Ini */}
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">
@@ -306,7 +294,6 @@ export const OverviewPage: React.FC = () => {
           </div>
         </div>
 
-        {/* KPI 2: Proporsi Sampah Terpilah */}
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">
@@ -336,7 +323,6 @@ export const OverviewPage: React.FC = () => {
           </div>
         </div>
 
-        {/* KPI 3: Status Kapasitas TPS */}
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">
@@ -362,7 +348,6 @@ export const OverviewPage: React.FC = () => {
           </div>
         </div>
 
-        {/* KPI 4: Peringatan Aktif & Laporan Warga */}
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">
@@ -378,7 +363,8 @@ export const OverviewPage: React.FC = () => {
           </div>
           <div className="mt-2 flex items-center justify-between text-xs">
             <span className="text-slate-500">
-              Tiket warga aktif: <strong className="text-slate-800">{openCitizenReportsCount}</strong>
+              Tiket warga aktif:{' '}
+              <strong className="text-slate-800">{openCitizenReportsCount}</strong>
             </span>
             <Link
               to="/dashboard/rekap-format6"
@@ -396,311 +382,24 @@ export const OverviewPage: React.FC = () => {
           <VolumeTrendChart history={filteredHistory} densityFactors={d3.density_factors} />
         </div>
         <div className="xl:col-span-5">
-          <CategoryDonutChart
-            totalsKg={rangeTotalsByCat}
-            densityFactors={d3.density_factors}
-          />
+          <CategoryDonutChart totalsKg={rangeTotalsByCat} densityFactors={d3.density_factors} />
         </div>
       </div>
 
       {/* Real-Time Status Cards of the 3 Pilot TPS */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <div>
-            <h2 className="text-base font-extrabold text-slate-900">
-              Status Real-Time Stasiun Timbang TPS Uji Coba
-            </h2>
-            <p className="text-xs text-slate-500">
-              Akumulasi muatan saat ini di lantai TPS sebelum diangkut truk compactor Sudin LH
-            </p>
-          </div>
-          <Link
-            to="/dashboard/rekap-format6"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 text-[#0F766E] border border-teal-200 text-xs font-bold hover:bg-teal-100 transition-colors"
-          >
-            <FileSpreadsheet className="w-4 h-4" /> Buka Rekap RW & Format 6
-          </Link>
-        </div>
+      <TpsStatusCardGrid cards={tpsStatusCards} offlineMode={offlineMode} />
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {tpsStatusCards.map(({ tps, weights, currentKg, currentM3, pct, level, node }) => {
-            const barColor =
-              level === 'critical'
-                ? 'bg-[#DC2626]'
-                : level === 'warning'
-                ? 'bg-[#D97706]'
-                : 'bg-[#16A34A]';
-
-            const badgeStyle =
-              level === 'critical'
-                ? 'bg-red-100 text-red-800 border-red-200'
-                : level === 'warning'
-                ? 'bg-amber-100 text-amber-800 border-amber-200'
-                : 'bg-emerald-100 text-emerald-800 border-emerald-200';
-
-            const badgeText =
-              level === 'critical'
-                ? 'KRITIS ≥95% / TELAT ANGKUT'
-                : level === 'warning'
-                ? 'WASPADA ≥80%'
-                : 'NORMAL (<80%)';
-
-            return (
-              <div
-                key={tps.tps_id}
-                className={`bg-white rounded-2xl border p-5 shadow-sm transition-all ${
-                  level === 'critical'
-                    ? 'border-red-300 ring-1 ring-red-200'
-                    : level === 'warning'
-                    ? 'border-amber-300'
-                    : 'border-[#E2E8F0]'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2 mb-3">
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] font-mono font-bold text-slate-500">
-                        {tps.tps_id}
-                      </span>
-                      <span className="text-slate-300">•</span>
-                      <span className="text-[11px] font-semibold text-slate-600">
-                        Kec. {tps.kecamatan}
-                      </span>
-                    </div>
-                    <h3 className="text-sm font-extrabold text-slate-900 mt-0.5">{tps.name}</h3>
-                    <p className="text-[11px] text-slate-500">
-                      Cakupan: {tps.rw_coverage.join(', ')} ({tps.kelurahan})
-                    </p>
-                  </div>
-                  <span
-                    className={`text-[10px] font-extrabold px-2 py-1 rounded-full border shrink-0 ${badgeStyle}`}
-                  >
-                    {badgeText}
-                  </span>
-                </div>
-
-                {/* Progress Bar */}
-                <div className="mb-3">
-                  <div className="flex items-baseline justify-between text-xs mb-1 tabular-nums">
-                    <span className="font-extrabold text-slate-900 text-sm">
-                      {pct.toFixed(1)}% Terisi
-                    </span>
-                    <span className="text-slate-600 font-semibold">
-                      {currentKg.toLocaleString('id-ID')} / {tps.max_capacity_kg.toLocaleString('id-ID')} kg (
-                      {currentM3.toFixed(1)} m³)
-                    </span>
-                  </div>
-                  <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${barColor}`}
-                      style={{ width: `${Math.min(100, pct)}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* Mini 4 Category Breakdown */}
-                <div className="grid grid-cols-4 gap-1.5 mb-3 text-center tabular-nums">
-                  {(['organik', 'anorganik', 'b3', 'residu'] as WasteCategory[]).map((cat) => {
-                    const meta = CATEGORY_MAP[cat];
-                    return (
-                      <div
-                        key={cat}
-                        className="p-1.5 rounded-lg bg-slate-50 border border-slate-200/70"
-                      >
-                        <p className="text-[10px] font-bold" style={{ color: meta.colorHex }}>
-                          {meta.shortLabel}
-                        </p>
-                        <p className="text-xs font-extrabold text-slate-800">{weights[cat]} kg</p>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Sensor Heartbeat Footer */}
-                <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    <Radio
-                      className={`w-3.5 h-3.5 ${
-                        offlineMode || node?.status === 'buffering'
-                          ? 'text-amber-600'
-                          : 'text-emerald-600'
-                      }`}
-                    />
-                    <span>
-                      {node?.device_id}:{' '}
-                      <strong
-                        className={
-                          offlineMode || node?.status === 'buffering'
-                            ? 'text-amber-700'
-                            : 'text-emerald-700'
-                        }
-                      >
-                        {offlineMode || node?.status === 'buffering'
-                          ? 'Local Buffering'
-                          : `Online (${node?.rssi_dbm} dBm)`}
-                      </strong>
-                    </span>
-                  </span>
-                  <span className="tabular-nums">
-                    Timbang: {tps.last_weighed_at.slice(11, 16)} WIB
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Bottom Split: Live Alerts Feed (F6 / F4) & Recent LoRaWAN Weighing Log (FR 3) */}
+      {/* Bottom Split: Live Alerts Feed & Recent Weighing Table */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        {/* Live Alerts Feed */}
-        <div className="xl:col-span-6 bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-red-600" />
-                <span>Panel Peringatan Dini & Deteksi Anomali (F4 & F6)</span>
-              </h3>
-              <p className="text-xs text-slate-500">
-                Notifikasi otomatis ambang kapasitas, keterlambatan rit, & indikasi pencampuran
-              </p>
-            </div>
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 tabular-nums">
-              {unacknowledgedCount} Aktif
-            </span>
-          </div>
-
-          <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
-            {activeAlerts.map((alert) => {
-              const isCrit = alert.severity === 'critical';
-              return (
-                <div
-                  key={alert.alert_id}
-                  className={`p-3.5 rounded-xl border transition-all ${
-                    alert.acknowledged
-                      ? 'bg-slate-50 border-slate-200 opacity-75'
-                      : isCrit
-                      ? 'bg-red-50/60 border-red-200'
-                      : 'bg-amber-50/60 border-amber-200'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded ${
-                            isCrit ? 'bg-red-600 text-white' : 'bg-amber-500 text-white'
-                          }`}
-                        >
-                          {alert.type.replace('_', ' ')}
-                        </span>
-                        <span className="text-[11px] font-mono font-bold text-slate-500">
-                          {alert.tps_id}
-                        </span>
-                        <span className="text-[11px] text-slate-400 tabular-nums">
-                          • {alert.created_at.slice(11, 16)} WIB
-                        </span>
-                      </div>
-                      <p className="text-xs font-extrabold text-slate-900">{alert.title}</p>
-                      <p className="text-xs text-slate-600 leading-relaxed">{alert.message}</p>
-                    </div>
-
-                    {alert.acknowledged ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg shrink-0">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Ditindaklanjuti
-                      </span>
-                    ) : (
-                      <button
-                        onClick={() => acknowledgeAlert(alert.alert_id, 'USR-PMP-01')}
-                        className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold shrink-0 transition-colors"
-                      >
-                        Tandai Ditindaklanjuti
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+        <div className="xl:col-span-6">
+          <LiveAlertsPanel
+            alerts={activeAlerts}
+            unacknowledgedCount={unacknowledgedCount}
+            onAcknowledge={(id) => acknowledgeAlert(id, 'USR-PMP-01')}
+          />
         </div>
-
-        {/* Recent Weighing Logs Table (FR 3 Traceability) */}
-        <div className="xl:col-span-6 bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-sm font-extrabold text-slate-900">
-                Log Pelacakan Timbangan Masuk TPS Terkini (FR 3)
-              </h3>
-              <p className="text-xs text-slate-500">
-                Rekaman telemetri LoRaWAN per gerobak/truk RFID beserta status validasi Ingest
-              </p>
-            </div>
-            <Link
-              to="/admin"
-              className="text-xs font-bold text-[#0F766E] hover:underline"
-            >
-              Uji Simulator IoT →
-            </Link>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-400">
-                  <th className="py-2 pr-2">Waktu</th>
-                  <th className="py-2 px-2">TPS & Armada</th>
-                  <th className="py-2 px-2">Kategori</th>
-                  <th className="py-2 px-2 text-right">Berat / Vol</th>
-                  <th className="py-2 pl-2 text-right">Status Ingest</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 tabular-nums">
-                {recentWeighings.map((log) => {
-                  const cat = CATEGORY_MAP[log.category];
-                  const isValid = log.validation_status === 'valid';
-                  return (
-                    <tr key={log.id} className="hover:bg-slate-50/80">
-                      <td className="py-2.5 pr-2 whitespace-nowrap">
-                        <p className="font-bold text-slate-800">
-                          {log.timestamp_device.slice(11, 16)} WIB
-                        </p>
-                        <p className="text-[10px] font-mono text-slate-400">#{log.frame_counter}</p>
-                      </td>
-                      <td className="py-2.5 px-2">
-                        <p className="font-bold text-slate-800">{log.tps_id}</p>
-                        <p className="text-[11px] font-mono text-slate-500">{log.vehicle_rfid}</p>
-                      </td>
-                      <td className="py-2.5 px-2">
-                        <span
-                          className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded border ${cat.badgeClass}`}
-                        >
-                          {cat.label}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-2 text-right whitespace-nowrap">
-                        <p className="font-extrabold text-slate-900">{log.weight_kg.toFixed(1)} kg</p>
-                        <p className="text-[10px] text-slate-500">{log.volume_m3.toFixed(3)} m³</p>
-                      </td>
-                      <td className="py-2.5 pl-2 text-right whitespace-nowrap">
-                        {isValid ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            {log.was_buffered ? 'VALID (SYNC BUFFER)' : 'VALID'}
-                          </span>
-                        ) : (
-                          <span
-                            title={log.rejection_reason}
-                            className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200"
-                          >
-                            DITOLAK ({log.validation_status.replace('rejected_', '').toUpperCase()})
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+        <div className="xl:col-span-6">
+          <RecentWeighingTable logs={recentWeighings} />
         </div>
       </div>
     </div>

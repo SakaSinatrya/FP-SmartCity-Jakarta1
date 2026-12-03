@@ -11,8 +11,8 @@ import {
   Truck,
   Users,
 } from 'lucide-react';
-import { useSmartWasteStore } from '../store/useSmartWasteStore';
-import { UserRole } from '../types/smartWaste';
+import { useSmartWasteStore } from '../../store/useSmartWasteStore';
+import { UserRole } from '../../types';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -148,17 +148,15 @@ export const LoginPage: React.FC = () => {
                         type="button"
                         key={acc.account_id}
                         onClick={() => setSelectedRole(acc.role)}
-                        className={`text-left p-3.5 rounded-xl border transition-all ${
-                          active
-                            ? 'border-[#0F766E] bg-teal-50/70 ring-2 ring-teal-600/20'
-                            : 'border-slate-200 hover:border-slate-300 bg-white'
-                        }`}
+                        className={`text-left p-3.5 rounded-xl border transition-all ${active
+                          ? 'border-[#0F766E] bg-teal-50/70 ring-2 ring-teal-600/20'
+                          : 'border-slate-200 hover:border-slate-300 bg-white'
+                          }`}
                       >
                         <div className="flex items-center justify-between mb-1.5">
                           <span
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                              active ? 'bg-[#0F766E] text-white' : 'bg-slate-100 text-slate-600'
-                            }`}
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center ${active ? 'bg-[#0F766E] text-white' : 'bg-slate-100 text-slate-600'
+                              }`}
                           >
                             <Icon className="w-4 h-4" />
                           </span>
@@ -172,10 +170,10 @@ export const LoginPage: React.FC = () => {
                           {acc.role === 'pimpinan'
                             ? 'Pimpinan (E4)'
                             : acc.role === 'petugas'
-                            ? 'Petugas TPS (E2)'
-                            : acc.role === 'warga'
-                            ? 'Warga / RW (E3)'
-                            : 'Admin Sistem (E6)'}
+                              ? 'Petugas TPS (E2)'
+                              : acc.role === 'warga'
+                                ? 'Warga / RW (E3)'
+                                : 'Admin Sistem (E6)'}
                         </p>
                         <p className="text-[11px] font-medium text-slate-600 truncate mt-0.5">
                           {acc.name}
@@ -249,6 +247,7 @@ export const LoginPage: React.FC = () => {
                     Kode OTP 6-Digit
                   </label>
                   <input
+                    aria-label="Kode OTP 6-Digit"
                     type="text"
                     maxLength={6}
                     value={otpCode}

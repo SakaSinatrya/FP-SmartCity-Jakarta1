@@ -8,9 +8,9 @@ import {
   Recycle,
   TrendingUp,
 } from 'lucide-react';
-import { BANK_SAMPAH_CATALOG, CATEGORY_MAP } from '../../data/wasteMapping';
+import { BANK_SAMPAH_CATALOG, CATEGORY_MAP } from '../../constants/wasteCategories';
 import { useSmartWasteStore } from '../../store/useSmartWasteStore';
-import { WasteCategory } from '../../types/smartWaste';
+import { WasteCategory } from '../../types';
 
 export const DepositPointsPage: React.FC = () => {
   const d1 = useSmartWasteStore((s) => s.d1);

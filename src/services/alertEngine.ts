@@ -1,4 +1,4 @@
-import { MasterTps, SystemAlert, WasteCategory } from '../types/smartWaste';
+import { MasterTps, SystemAlert, WasteCategory } from '../types';
 
 /**
  * Proses 3.0 — Mesin Evaluasi Ambang Kapasitas & Deteksi Pencampuran

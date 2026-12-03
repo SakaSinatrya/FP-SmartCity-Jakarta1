@@ -1,10 +1,10 @@
-import { convertKgToVolumeM3 } from '../data/wasteMapping';
+import { convertKgToVolumeM3 } from '../constants/wasteCategories';
 import {
   D3MasterStore,
   TpsWeighingLog,
   ValidationStatus,
   WasteCategory,
-} from '../types/smartWaste';
+} from '../types';
 
 export interface TelemetryPacketInput {
   tps_id: string;
@@ -27,11 +27,6 @@ export interface IngestValidationResult {
 
 /**
  * Proses 1.0 — Layanan Ingest & Validasi Telemetri LoRaWAN
- * Memeriksa:
- * 1. Registrasi ID perangkat pada D3
- * 2. Anti-replay frame_counter (> nilai sebelumnya)
- * 3. Rentang berat wajar Load Cell C3 (0.5 kg <= berat <= 500 kg) & deteksi lonjakan ekstrem
- * 4. Konversi otomatis berat (kg) -> volume (m3) sesuai faktor massa jenis kategori di D3
  */
 export function processTelemetryIngest(
   packet: TelemetryPacketInput,
@@ -70,7 +65,6 @@ export function processTelemetryIngest(
     };
   }
 
-  // Anti-replay check
   if (packet.frame_counter <= node.last_frame_counter) {
     const reason = `Anti-Replay: frame_counter #${packet.frame_counter} <= frame terakhir #${node.last_frame_counter}`;
     return {
@@ -96,7 +90,6 @@ export function processTelemetryIngest(
     };
   }
 
-  // Range check (0.5 kg - 500 kg)
   if (packet.weight_kg < 0.5 || packet.weight_kg > 500) {
     const reason = `Berat ${packet.weight_kg.toFixed(1)} kg di luar rentang kalibrasi Load Cell C3 (0.5 – 500.0 kg)`;
     return {
@@ -122,7 +115,6 @@ export function processTelemetryIngest(
     };
   }
 
-  // Extreme spike check
   if (packet.simulate_spike) {
     const reason = `Deteksi lonjakan impuls tidak wajar (spike >350% delta/detik pada HX711)`;
     return {

@@ -1,0 +1,16 @@
+{
+  "name": "SIPILAH Jakpus — Smart Waste LoRaWAN",
+  "short_name": "SIPILAH",
+  "description": "Sistem Pemantauan dan Pelacakan Sampah Terpilah Berbasis LoRaWAN pada TPS Kota Administrasi Jakarta Pusat",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { DensityFactors, WasteCategory } from '../types/smartWaste';
+import { DensityFactors, WasteCategory } from '../types';
 
 export interface CategoryMeta {
   key: WasteCategory;

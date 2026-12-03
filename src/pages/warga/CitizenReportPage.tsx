@@ -7,7 +7,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useSmartWasteStore } from '../../store/useSmartWasteStore';
-import { CitizenIssueType, CitizenReportStatus } from '../../types/smartWaste';
+import { CitizenIssueType, CitizenReportStatus } from '../../types';
 
 const LOCATION_OPTIONS = [
   {

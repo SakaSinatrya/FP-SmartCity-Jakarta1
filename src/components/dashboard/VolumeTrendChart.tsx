@@ -9,8 +9,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { convertKgToVolumeM3, WASTE_CATEGORIES } from '../../data/wasteMapping';
-import { DailyWasteHistory, DensityFactors } from '../../types/smartWaste';
+import { convertKgToVolumeM3, WASTE_CATEGORIES } from '../../constants/wasteCategories';
+import { DailyWasteHistory, DensityFactors } from '../../types';
 
 interface VolumeTrendChartProps {
   history: DailyWasteHistory[];
@@ -23,7 +23,6 @@ export const VolumeTrendChart: React.FC<VolumeTrendChartProps> = ({
 }) => {
   const [unit, setUnit] = useState<'kg' | 'm3'>('kg');
 
-  // Aggregate by date
   const dateMap = new Map<
     string,
     { organik: number; anorganik: number; b3: number; residu: number }

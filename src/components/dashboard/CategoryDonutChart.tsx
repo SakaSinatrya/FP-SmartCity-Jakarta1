@@ -1,7 +1,7 @@
 import React from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import { convertKgToVolumeM3, WASTE_CATEGORIES } from '../../data/wasteMapping';
-import { DensityFactors, WasteCategory } from '../../types/smartWaste';
+import { convertKgToVolumeM3, WASTE_CATEGORIES } from '../../constants/wasteCategories';
+import { DensityFactors, WasteCategory } from '../../types';
 
 interface CategoryDonutChartProps {
   totalsKg: Record<WasteCategory, number>;
@@ -54,8 +54,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
   totalsKg,
   densityFactors,
 }) => {
-  const sumKg =
-    totalsKg.organik + totalsKg.anorganik + totalsKg.b3 + totalsKg.residu || 1;
+  const sumKg = totalsKg.organik + totalsKg.anorganik + totalsKg.b3 + totalsKg.residu || 1;
 
   const chartData = WASTE_CATEGORIES.map((cat) => {
     const kg = Number((totalsKg[cat.key] || 0).toFixed(1));
@@ -73,8 +72,7 @@ export const CategoryDonutChart: React.FC<CategoryDonutChartProps> = ({
     };
   });
 
-  const sortedPct =
-    ((totalsKg.organik + totalsKg.anorganik + totalsKg.b3) / sumKg) * 100;
+  const sortedPct = ((totalsKg.organik + totalsKg.anorganik + totalsKg.b3) / sumKg) * 100;
 
   return (
     <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm flex flex-col justify-between h-full">

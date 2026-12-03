@@ -1,12 +1,5 @@
-import {
-  D1OperationalStore,
-  D2PersonalStore,
-  D3MasterStore,
-  DailyWasteHistory,
-} from '../types/smartWaste';
-import { DEFAULT_DENSITY_FACTORS } from './wasteMapping';
+import { D1OperationalStore, DailyWasteHistory } from '../types';
 
-// Helper to generate realistic 14-day history ending on 2026-12-03
 function build14DayHistory(): DailyWasteHistory[] {
   const dates = [
     '2026-11-20',
@@ -34,31 +27,25 @@ function build14DayHistory(): DailyWasteHistory[] {
   const records: DailyWasteHistory[] = [];
 
   dates.forEach((date, idx) => {
-    const dayMod = ((idx * 7) % 5) - 2; // deterministic realistic fluctuation
-    const sortingImprovement = idx * 0.004; // gradual increase in sorted ratio over 14 days
+    const dayMod = ((idx * 7) % 5) - 2;
+    const sortingImprovement = idx * 0.004;
 
     baseProfiles.forEach((p, tIdx) => {
       const factor = 1 + dayMod * 0.035 + (tIdx === 2 && idx === 13 ? 0.08 : 0);
       const total = Math.round(p.totalBase * factor);
 
-      // Average target around: Organik ~45%, Anorganik ~24%, B3 ~2%, Residu ~29%
       const organikShare = 0.44 + sortingImprovement * 0.5;
       const anorganikShare = 0.235 + sortingImprovement * 0.5;
       const b3Share = 0.019;
       const residuShare = Math.max(0.21, 1 - (organikShare + anorganikShare + b3Share));
 
-      const organik_kg = Number((total * organikShare).toFixed(1));
-      const anorganik_kg = Number((total * anorganikShare).toFixed(1));
-      const b3_kg = Number((total * b3Share).toFixed(1));
-      const residu_kg = Number((total * residuShare).toFixed(1));
-
       records.push({
         date,
         tps_id: p.tps_id,
-        organik_kg,
-        anorganik_kg,
-        b3_kg,
-        residu_kg,
+        organik_kg: Number((total * organikShare).toFixed(1)),
+        anorganik_kg: Number((total * anorganikShare).toFixed(1)),
+        b3_kg: Number((total * b3Share).toFixed(1)),
+        residu_kg: Number((total * residuShare).toFixed(1)),
         verified_rits: idx === 13 && p.tps_id === 'TPS-KMY-01' ? 2 : p.rits,
       });
     });
@@ -67,274 +54,8 @@ function build14DayHistory(): DailyWasteHistory[] {
   return records;
 }
 
-export function createInitialSeedData(): {
-  d1: D1OperationalStore;
-  d2: D2PersonalStore;
-  d3: D3MasterStore;
-} {
-  const d3: D3MasterStore = {
-    master_tps: [
-      {
-        tps_id: 'TPS-CPB-01',
-        name: 'TPS Cempaka Putih Barat 01',
-        kelurahan: 'Cempaka Putih Barat',
-        kecamatan: 'Cempaka Putih',
-        address: 'Jl. Percetakan Negara IX, Cempaka Putih Barat',
-        rw_coverage: ['RW 03', 'RW 04', 'RW 05'],
-        max_capacity_kg: 3500,
-        warning_threshold_pct: 80,
-        critical_threshold_pct: 95,
-        pickup_sla_minutes: 180,
-        device_id: 'NODE-ESP32-01',
-        gateway_id: 'GW-RAK7289-JP01',
-        last_pickup_at: '2026-12-03T08:15:00+07:00',
-        last_weighed_at: '2026-12-03T10:58:00+07:00',
-      },
-      {
-        tps_id: 'TPS-CPT-02',
-        name: 'TPS Cempaka Putih Timur 02',
-        kelurahan: 'Cempaka Putih Timur',
-        kecamatan: 'Cempaka Putih',
-        address: 'Jl. Cempaka Putih Tengah XXVII, Cempaka Putih Timur',
-        rw_coverage: ['RW 01', 'RW 02', 'RW 06'],
-        max_capacity_kg: 3000,
-        warning_threshold_pct: 80,
-        critical_threshold_pct: 95,
-        pickup_sla_minutes: 180,
-        device_id: 'NODE-ESP32-02',
-        gateway_id: 'GW-RAK7289-JP01',
-        last_pickup_at: '2026-12-03T09:40:00+07:00',
-        last_weighed_at: '2026-12-03T10:52:00+07:00',
-      },
-      {
-        tps_id: 'TPS-KMY-01',
-        name: 'TPS Kemayoran Serdang 01',
-        kelurahan: 'Serdang',
-        kecamatan: 'Kemayoran',
-        address: 'Jl. Serdang Baru Raya, Kemayoran',
-        rw_coverage: ['RW 05', 'RW 06', 'RW 07'],
-        max_capacity_kg: 4000,
-        warning_threshold_pct: 80,
-        critical_threshold_pct: 95,
-        pickup_sla_minutes: 180,
-        device_id: 'NODE-ESP32-03',
-        gateway_id: 'GW-RAK7289-JP01',
-        last_pickup_at: '2026-12-03T06:20:00+07:00',
-        last_weighed_at: '2026-12-03T11:03:00+07:00',
-      },
-    ],
-    density_factors: { ...DEFAULT_DENSITY_FACTORS },
-    min_households_anonymity: 10,
-    vehicles: [
-      {
-        rfid: 'GRB-CPB-01',
-        type: 'gerobak',
-        label: 'Gerobak Motor RW 03 Cempaka Putih Barat',
-        assigned_area: 'TPS-CPB-01',
-        max_load_kg: 350,
-      },
-      {
-        rfid: 'GRB-CPB-02',
-        type: 'gerobak',
-        label: 'Gerobak Motor RW 05 Cempaka Putih Barat',
-        assigned_area: 'TPS-CPB-01',
-        max_load_kg: 350,
-      },
-      {
-        rfid: 'GRB-CPB-03',
-        type: 'gerobak',
-        label: 'Gerobak Pilah RW 02 Cempaka Putih Timur',
-        assigned_area: 'TPS-CPT-02',
-        max_load_kg: 300,
-      },
-      {
-        rfid: 'GRB-CPB-04',
-        type: 'gerobak',
-        label: 'Gerobak Pilah RW 04 Cempaka Putih Barat',
-        assigned_area: 'TPS-CPB-01',
-        max_load_kg: 350,
-      },
-      {
-        rfid: 'TRK-JP-01',
-        type: 'truk_compactor',
-        label: 'Truk Compactor Sudin LH JP-01 (Organik/Terpilah)',
-        assigned_area: 'Kec. Cempaka Putih',
-        max_load_kg: 2100,
-      },
-      {
-        rfid: 'TRK-JP-02',
-        type: 'truk_compactor',
-        label: 'Truk Compactor Sudin LH JP-02 (Anorganik/BSI)',
-        assigned_area: 'Kec. Cempaka Putih & Kemayoran',
-        max_load_kg: 2100,
-      },
-      {
-        rfid: 'TRK-JP-03',
-        type: 'truk_compactor',
-        label: 'Truk Compactor Sudin LH JP-03 (Residu/Kemayoran)',
-        assigned_area: 'Kec. Kemayoran',
-        max_load_kg: 2100,
-      },
-    ],
-    device_nodes: [
-      {
-        device_id: 'NODE-ESP32-01',
-        tps_id: 'TPS-CPB-01',
-        mcu_model: 'ESP32-S3 + SX1262 LoRa AS923',
-        sensor_spec: 'Load Cell C3 500kg + HX711 (IP65)',
-        last_frame_counter: 1044,
-        rssi_dbm: -84,
-        snr_db: 8.5,
-        battery_pct: 94,
-        solar_charging: true,
-        tamper_seal: 'AMAN (TERSEGEL)',
-        last_heartbeat: '2026-12-03T11:05:12+07:00',
-        status: 'online',
-      },
-      {
-        device_id: 'NODE-ESP32-02',
-        tps_id: 'TPS-CPT-02',
-        mcu_model: 'ESP32-S3 + SX1262 LoRa AS923',
-        sensor_spec: 'Load Cell C3 500kg + HX711 (IP65)',
-        last_frame_counter: 892,
-        rssi_dbm: -79,
-        snr_db: 9.8,
-        battery_pct: 98,
-        solar_charging: true,
-        tamper_seal: 'AMAN (TERSEGEL)',
-        last_heartbeat: '2026-12-03T11:05:40+07:00',
-        status: 'online',
-      },
-      {
-        device_id: 'NODE-ESP32-03',
-        tps_id: 'TPS-KMY-01',
-        mcu_model: 'ESP32-S3 + SX1262 LoRa AS923',
-        sensor_spec: 'Load Cell C3 500kg + HX711 (IP65)',
-        last_frame_counter: 1219,
-        rssi_dbm: -96,
-        snr_db: 4.2,
-        battery_pct: 87,
-        solar_charging: true,
-        tamper_seal: 'AMAN (TERSEGEL)',
-        last_heartbeat: '2026-12-03T11:04:55+07:00',
-        status: 'online',
-      },
-    ],
-    gateway: {
-      gateway_id: 'GW-RAK7289-JP01',
-      model: 'RAK7289V2 WisGate Edge Pro (IP67 Outdoor)',
-      frequency_plan: 'AS923-2 (920–923 MHz Indonesia)',
-      backhaul_primary: 'Connected (Ethernet/PoE)',
-      backhaul_lte: 'Standby (LTE Cat 4)',
-      lns_server: 'ChirpStack v4 + Mosquitto MQTT TLS',
-      hosting_region: 'Indonesia — Jakarta (ID-JKT-DC1)',
-      uptime_30d_pct: 99.4,
-      tls_version: 'TLS 1.3 + AES-128 LoRaWAN AppSKey',
-    },
-    rbac_accounts: [
-      {
-        account_id: 'USR-PMP-01',
-        name: 'Ir. Hendra Pratama, M.Si',
-        title: 'Kasudin LH Kota Administrasi Jakarta Pusat',
-        role: 'pimpinan',
-        unit: 'Sudin Lingkungan Hidup Jakarta Pusat / Lurah / DLH DKI',
-        mfa_required: true,
-        d1_access: 'Read (Agregat) & Update Status Laporan',
-        d2_access: 'NO ACCESS (UU PDP)',
-        d3_access: 'Read Master & Audit Log',
-        active: true,
-      },
-      {
-        account_id: 'PTG-01',
-        name: 'Ahmad Fauzi',
-        title: 'Koordinator Petugas TPS & Armada PJLP',
-        role: 'petugas',
-        unit: 'Satpel LH Kec. Cempaka Putih & Kemayoran',
-        mfa_required: false,
-        d1_access: 'Read / Create Rit & Verifikasi Serah-Terima',
-        d2_access: 'NO ACCESS (UU PDP)',
-        d3_access: 'Read Master TPS & Armada',
-        active: true,
-      },
-      {
-        account_id: 'USR-WRG-088',
-        name: 'Budi Santoso',
-        title: 'Warga & Pengurus BPS-RW 04',
-        role: 'warga',
-        unit: 'RW 04 Kel. Cempaka Putih Barat',
-        mfa_required: false,
-        d1_access: 'Create Laporan Anonim & Read Ringkasan RW',
-        d2_access: 'Read / Create Data & Poin Milik Sendiri',
-        d3_access: 'NO ACCESS',
-        active: true,
-      },
-      {
-        account_id: 'ADM-01',
-        name: 'Raka Darmawan, S.Kom',
-        title: 'Administrator Sistem & Infrastruktur IoT',
-        role: 'admin',
-        unit: 'UPT Pusdatin Dinas Lingkungan Hidup DKI Jakarta',
-        mfa_required: true,
-        d1_access: 'READ ONLY (Tanpa Hak Edit/Hapus Transaksi)',
-        d2_access: 'NO ACCESS (UU PDP)',
-        d3_access: 'Create / Update Master, RBAC & Read Audit Log',
-        active: true,
-      },
-    ],
-    audit_logs: [
-      {
-        log_id: 'AUD-9005',
-        actor_id: 'SYSTEM-INGEST',
-        actor_role: 'system_ingest',
-        action: 'ALERT_TRIGGERED',
-        target: 'TPS-KMY-01',
-        detail: 'Kapasitas mencapai 96.0% (3.840/4.000 kg) & melewati SLA angkut 180 menit',
-        timestamp: '2026-12-03T11:03:05+07:00',
-      },
-      {
-        log_id: 'AUD-9004',
-        actor_id: 'PTG-01',
-        actor_role: 'petugas',
-        action: 'RIT_HANDOVER_VERIFIED',
-        target: 'RIT-20261203-02',
-        detail: 'Serah-terima Organik TPS-CPT-02 (TRK-JP-01: 415.0 kg vs timbangan 420.0 kg, selisih -1.19%)',
-        timestamp: '2026-12-03T09:40:12+07:00',
-      },
-      {
-        log_id: 'AUD-9003',
-        actor_id: 'USR-PMP-01',
-        actor_role: 'pimpinan',
-        action: 'EXPORT_FORMAT_6',
-        target: 'SIPSN / BPS-RW',
-        detail: 'Ekspor CSV Format 6 Pergub 77/2020 (agregat anonim 9 RW uji coba)',
-        timestamp: '2026-12-03T08:55:20+07:00',
-      },
-      {
-        log_id: 'AUD-9002',
-        actor_id: 'SYSTEM-INGEST',
-        actor_role: 'system_ingest',
-        action: 'INGEST_REJECTED_RANGE',
-        target: 'NODE-ESP32-01',
-        detail: 'Paket frame #1039 ditolak: berat 542.0 kg melebihi batas atas Load Cell C3 (500 kg)',
-        timestamp: '2026-12-03T08:25:11+07:00',
-      },
-      {
-        log_id: 'AUD-9001',
-        actor_id: 'ADM-01',
-        actor_role: 'admin',
-        action: 'UPDATE_THRESHOLD',
-        target: 'TPS-CPB-01',
-        detail: 'MFA OTP terverifikasi. Ambang waspada disesuaikan 75% -> 80%',
-        timestamp: '2026-12-03T08:00:00+07:00',
-      },
-    ],
-  };
-
-  const d1: D1OperationalStore = {
-    // Current live accumulation on TPS floor matching exact PRD initial demo statuses:
-    // TPS-CPB-01: 3080 / 3500 kg = 88.0% (Waspada)
-    // TPS-CPT-02: 1620 / 3000 kg = 54.0% (Normal)
-    // TPS-KMY-01: 3840 / 4000 kg = 96.0% (Kritis / Telat Angkut)
+export function createD1Seed(): D1OperationalStore {
+  return {
     current_tps_weights: {
       'TPS-CPB-01': {
         organik: 1410,
@@ -502,7 +223,8 @@ export function createInitialSeedData(): {
         kelurahan: 'Cempaka Putih Barat',
         rw_code: 'RW 04',
         issue_type: 'telat_angkut',
-        description: 'Gerobak sampah organik RW 04 antre cukup panjang di pintu masuk TPS Cempaka Putih Barat 01.',
+        description:
+          'Gerobak sampah organik RW 04 antre cukup panjang di pintu masuk TPS Cempaka Putih Barat 01.',
         photo_name: 'antrean_gerobak_cpb01.jpg',
         status: 'terkirim',
         created_at: '2026-12-03T10:15:00+07:00',
@@ -515,7 +237,8 @@ export function createInitialSeedData(): {
         kelurahan: 'Serdang',
         rw_code: 'RW 06',
         issue_type: 'tumpukan_sampah',
-        description: 'Sampah meluber di sisi utara TPS Kemayoran Serdang 01 sejak pukul 07.30 WIB, mohon segera diangkut.',
+        description:
+          'Sampah meluber di sisi utara TPS Kemayoran Serdang 01 sejak pukul 07.30 WIB, mohon segera diangkut.',
         photo_name: 'tumpukan_serdang01.jpg',
         status: 'diproses',
         created_at: '2026-12-03T07:45:00+07:00',
@@ -528,7 +251,8 @@ export function createInitialSeedData(): {
         kelurahan: 'Cempaka Putih Timur',
         rw_code: 'RW 02',
         issue_type: 'buang_liar',
-        description: 'Ditemukan 3 kantong sampah plastik di dekat taman pojok Jl. Cempaka Putih Tengah.',
+        description:
+          'Ditemukan 3 kantong sampah plastik di dekat taman pojok Jl. Cempaka Putih Tengah.',
         photo_name: 'kantong_liar_rw02.jpg',
         status: 'selesai',
         created_at: '2026-12-02T16:20:00+07:00',
@@ -760,73 +484,4 @@ export function createInitialSeedData(): {
       },
     ],
   };
-
-  const d2: D2PersonalStore = {
-    citizen_profile: {
-      citizen_uid: 'USR-WRG-088',
-      display_name: 'Budi Santoso',
-      rw_code: 'RW 04',
-      kelurahan: 'Cempaka Putih Barat',
-      kecamatan: 'Cempaka Putih',
-      tps_terdekat: 'TPS-CPB-01',
-      phone_masked: '+62812****890',
-      consent_uu_pdp: true,
-      retention_expiry: '2027-12-03',
-      points_balance: 2450,
-    },
-    my_report_links: [
-      { report_id: 'LPR-2026-042', citizen_uid: 'USR-WRG-088' },
-      { report_id: 'LPR-2026-041', citizen_uid: 'USR-WRG-088' },
-      { report_id: 'LPR-2026-040', citizen_uid: 'USR-WRG-088' },
-    ],
-    waste_deposits: [
-      {
-        deposit_id: 'DEP-2026-112',
-        citizen_uid: 'USR-WRG-088',
-        category: 'anorganik',
-        weight_kg: 4.2,
-        points_earned: 420,
-        bank_sampah_unit: 'BSU Cempaka Bersih RW 04',
-        timestamp: '2026-12-02T16:10:00+07:00',
-      },
-      {
-        deposit_id: 'DEP-2026-108',
-        citizen_uid: 'USR-WRG-088',
-        category: 'organik',
-        weight_kg: 6.5,
-        points_earned: 325,
-        bank_sampah_unit: 'BSU Cempaka Bersih RW 04',
-        timestamp: '2026-11-29T09:20:00+07:00',
-      },
-      {
-        deposit_id: 'DEP-2026-101',
-        citizen_uid: 'USR-WRG-088',
-        category: 'b3',
-        weight_kg: 1.4,
-        points_earned: 210,
-        bank_sampah_unit: 'Drop-Box B3 Sudin LH RW 04',
-        timestamp: '2026-11-25T15:45:00+07:00',
-      },
-      {
-        deposit_id: 'DEP-2026-094',
-        citizen_uid: 'USR-WRG-088',
-        category: 'anorganik',
-        weight_kg: 8.5,
-        points_earned: 850,
-        bank_sampah_unit: 'BSU Cempaka Bersih RW 04',
-        timestamp: '2026-11-19T10:05:00+07:00',
-      },
-      {
-        deposit_id: 'DEP-2026-087',
-        citizen_uid: 'USR-WRG-088',
-        category: 'organik',
-        weight_kg: 12.9,
-        points_earned: 645,
-        bank_sampah_unit: 'BSU Cempaka Bersih RW 04',
-        timestamp: '2026-11-12T08:50:00+07:00',
-      },
-    ],
-  };
-
-  return { d1, d2, d3 };
 }

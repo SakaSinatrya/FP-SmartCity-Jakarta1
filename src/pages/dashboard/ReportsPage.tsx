@@ -17,7 +17,7 @@ import {
   TargetExternalSystem,
 } from '../../services/format6Exporter';
 import { useSmartWasteStore } from '../../store/useSmartWasteStore';
-import { CitizenReportStatus } from '../../types/smartWaste';
+import { CitizenReportStatus } from '../../types';
 
 export const ReportsPage: React.FC = () => {
   const d1 = useSmartWasteStore((s) => s.d1);

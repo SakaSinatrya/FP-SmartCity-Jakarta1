@@ -13,7 +13,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useSmartWasteStore } from '../../store/useSmartWasteStore';
-import { UserRole } from '../../types/smartWaste';
+import { UserRole } from '../../types';
 
 export const DemoRoleBar: React.FC = () => {
   const navigate = useNavigate();
