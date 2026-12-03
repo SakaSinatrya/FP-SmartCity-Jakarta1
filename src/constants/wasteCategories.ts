@@ -74,7 +74,7 @@ export const WASTE_CATEGORIES: CategoryMeta[] = [
     defaultDensityKgM3: 250,
     pergub77Mapping: 'Sampah Residu',
     pp81Mapping: 'Sampah Lainnya (Residu)',
-    pointsPerKg: 0,
+    pointsPerKg: 20,
     examples: 'Popok sekali pakai, kemasan multilayer kotor, puntung',
   },
 ];
@@ -103,29 +103,54 @@ export function convertKgToVolumeM3(
   return Number((weightKg / factor).toFixed(3));
 }
 
-export const BANK_SAMPAH_CATALOG = [
+export interface RewardCatalogItem {
+  id: string;
+  title: string;
+  description: string;
+  pointsCost: number;
+  provider: string;
+  voucherPrefix: string;
+}
+
+export const BANK_SAMPAH_CATALOG: RewardCatalogItem[] = [
   {
     id: 'RWD-01',
-    title: 'Voucher Sembako Koperasi RW (Rp 15.000)',
-    pointsCost: 1500,
+    title: 'Voucher Sembako BSU Rp25.000',
+    description: 'Beras, minyak goreng, atau kebutuhan pokok di koperasi RW',
+    pointsCost: 1000,
     provider: 'BSU Cempaka Bersih RW 04',
+    voucherPrefix: 'BSU',
   },
   {
     id: 'RWD-02',
-    title: 'Saldo JakCard / Kartu Uang Elektronik Rp 20.000',
-    pointsCost: 2000,
-    provider: 'Mitra Bank DKI Smart Economy',
+    title: 'Saldo E-Wallet / QRIS Rp20.000',
+    description: 'Pencairan saldo dompet digital instan tanpa biaya admin',
+    pointsCost: 1000,
+    provider: 'Mitra Pembayaran Digital Jakpus',
+    voucherPrefix: 'QRS',
   },
   {
     id: 'RWD-03',
-    title: 'Pupuk Kompos Organik TPS 5 kg',
-    pointsCost: 800,
-    provider: 'Rumah Kompos Sudin LH Jakpus',
+    title: 'Potongan Iuran Kebersihan RW 1 Bulan',
+    description: 'Bebas iuran pengangkutan gerobak RT/RW periode berjalan',
+    pointsCost: 750,
+    provider: 'Pengurus RW 04 Cempaka Putih Barat',
+    voucherPrefix: 'IRW',
   },
   {
     id: 'RWD-04',
-    title: 'Token Listrik PLN Prabayar Rp 25.000',
-    pointsCost: 2400,
+    title: 'Paket Kompos & Bibit Tanaman',
+    description: 'Pupuk kompos organik 5 kg + bibit tanaman produktif',
+    pointsCost: 400,
+    provider: 'Rumah Kompos Sudin LH Jakpus',
+    voucherPrefix: 'KMP',
+  },
+  {
+    id: 'RWD-05',
+    title: 'Token Listrik PLN Rp50.000',
+    description: 'Kode token listrik prabayar 20 digit siap pakai',
+    pointsCost: 2500,
     provider: 'BSU Cempaka Bersih RW 04',
+    voucherPrefix: 'PLN',
   },
 ];

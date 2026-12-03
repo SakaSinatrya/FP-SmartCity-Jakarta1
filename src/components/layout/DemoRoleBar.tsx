@@ -24,27 +24,54 @@ export const DemoRoleBar: React.FC = () => {
   const localBufferCount = useSmartWasteStore((s) => s.localBuffer.length);
   const resetSeedData = useSmartWasteStore((s) => s.resetSeedData);
 
+  const hasCleanParam = new URLSearchParams(location.search).get('clean') === '1';
+  const isCleanActive = cleanMode || hasCleanParam;
+
+  const exitCleanMode = () => {
+    if (hasCleanParam) {
+      const params = new URLSearchParams(location.search);
+      params.delete('clean');
+      const nextSearch = params.toString();
+      navigate(`${location.pathname}${nextSearch ? `?${nextSearch}` : ''}`, { replace: true });
+    }
+    if (cleanMode) {
+      toggleCleanMode();
+    }
+  };
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.altKey && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        toggleCleanMode();
+        if (isCleanActive) {
+          exitCleanMode();
+        } else {
+          toggleCleanMode();
+        }
+        return;
+      }
+
+      // Esc exits Clean Mode when no modal/drawer dialog is currently open
+      if (e.key === 'Escape' && isCleanActive && !document.querySelector('[role="dialog"]')) {
+        e.preventDefault();
+        exitCleanMode();
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [toggleCleanMode]);
+  });
 
-  if (cleanMode) {
+  if (isCleanActive) {
     return (
       <button
         type="button"
-        onClick={toggleCleanMode}
-        title="Tampilkan bilah simulasi (Alt+S)"
-        className="fixed bottom-3 left-3 z-50 opacity-20 hover:opacity-100 transition-opacity bg-slate-900 text-white text-[11px] font-medium px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow cursor-pointer"
+        onClick={exitCleanMode}
+        title="Keluar dari Mode Bersih (Esc atau Alt+S)"
+        aria-label="Keluar dari Mode Bersih"
+        className="fixed top-2 right-2 z-50 opacity-0 hover:opacity-95 focus-visible:opacity-100 transition-opacity bg-slate-900/90 text-white text-[11px] font-medium px-2.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-md cursor-pointer"
       >
         <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-        <span>Tampilkan Navigasi Demo</span>
+        <span>Keluar Mode Bersih (Esc)</span>
       </button>
     );
   }
@@ -70,7 +97,7 @@ export const DemoRoleBar: React.FC = () => {
     {
       role: 'warga',
       label: 'Aplikasi Warga',
-      path: '/warga',
+      path: '/warga/poin-rw',
       icon: Users,
     },
     {
@@ -87,7 +114,7 @@ export const DemoRoleBar: React.FC = () => {
   };
 
   return (
-    <div className="bg-slate-900 text-slate-200 border-b border-slate-800 px-3 lg:px-6 py-2 text-xs z-40 sticky top-0">
+    <div className="bg-slate-900 text-slate-200 border-b border-slate-800 px-3 lg:px-6 py-2 text-xs z-40 shrink-0">
       <div className="max-w-[1520px] mx-auto flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-[11px] font-semibold text-slate-400 mr-1.5 hidden sm:inline">
@@ -96,9 +123,10 @@ export const DemoRoleBar: React.FC = () => {
 
           {portals.map((p) => {
             const Icon = p.icon;
+            const rootSegment = '/' + p.path.split('/')[1];
             const isActive =
-              location.pathname.startsWith(p.path) ||
-              (location.pathname === '/' && p.path === '/dashboard');
+              location.pathname.startsWith(rootSegment) ||
+              (location.pathname === '/' && rootSegment === '/dashboard');
             return (
               <button
                 key={p.role}
@@ -155,7 +183,7 @@ export const DemoRoleBar: React.FC = () => {
           <button
             type="button"
             onClick={toggleCleanMode}
-            title="Sembunyikan bilah pratinjau (Alt+S)"
+            title="Tampilan penuh tanpa bingkai untuk emulator / screenshot (Alt+S)"
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium transition-colors cursor-pointer"
           >
             <Camera className="w-3.5 h-3.5" aria-hidden="true" />

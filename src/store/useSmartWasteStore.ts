@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { createInitialSeedData } from '../data';
 import { CATEGORY_MAP } from '../constants/wasteCategories';
+import { createInitialSeedData } from '../data';
 import { evaluateCapacityAlert, evaluateHandoverMismatch } from '../services/alertEngine';
 import { ExportPeriod, TargetExternalSystem } from '../services/format6Exporter';
 import { processTelemetryIngest } from '../services/ingestEngine';
@@ -13,11 +13,13 @@ import {
   D2PersonalStore,
   D3MasterStore,
   DensityFactors,
+  RewardRedemption,
   ScheduleStatus,
   ToastNotification,
   UserRole,
   WasteCategory,
 } from '../types';
+import { formatDecimalId, getJakartaTimestamp } from '../utils/formatters';
 import { makeAuditEntry } from './auditHelper';
 
 export interface LastIngestSummary {
@@ -45,6 +47,15 @@ interface SmartWasteState {
   lastIngestResult: LastIngestSummary | null;
   toasts: ToastNotification[];
 
+  // Petugas workflow state
+  officerShiftActive: boolean;
+  handoverPrefill: {
+    scheduleId: string;
+    tpsId: string;
+    truckRfid: string;
+    category: WasteCategory;
+  } | null;
+
   // Navigation / Demo controls
   switchRole: (role: UserRole) => void;
   verifyMfa: (role: UserRole, otpCode: string) => boolean;
@@ -53,7 +64,7 @@ interface SmartWasteState {
   dismissToast: (id: string) => void;
   resetSeedData: () => void;
 
-  // Proses 1.0 & Edge Buffer
+  // Sensor Telemetry & Edge Buffer
   setOfflineMode: (offline: boolean) => void;
   sendTelemetryPacket: (params: {
     tps_id: string;
@@ -66,7 +77,15 @@ interface SmartWasteState {
   }) => void;
   syncOfflineBuffer: () => void;
 
-  // Proses 2.0 (PWA Petugas)
+  // Petugas Actions
+  toggleOfficerShift: () => void;
+  startHandoverFromSchedule: (prefill: {
+    scheduleId: string;
+    tpsId: string;
+    truckRfid: string;
+    category: WasteCategory;
+  }) => void;
+  clearHandoverPrefill: () => void;
   recordRitHandover: (params: {
     tps_id: string;
     truck_rfid: string;
@@ -75,13 +94,14 @@ interface SmartWasteState {
     expected_weight_kg: number;
     handover_weight_kg: number;
     mismatch_reason?: string;
+    schedule_id?: string;
   }) => { status: 'verified' | 'mismatch_flagged'; variancePct: number };
   updateScheduleStatus: (scheduleId: string, status: ScheduleStatus) => void;
 
-  // Proses 3.0 (Alerts)
+  // Alerts
   acknowledgeAlert: (alertId: string, actorLabel?: string) => void;
 
-  // Proses 4.0 (PWA Warga & RW — D1 Anonim + D2 Pribadi)
+  // Warga & RW Actions
   submitCitizenReport: (params: {
     tps_id: string;
     rw_code: string;
@@ -97,13 +117,24 @@ interface SmartWasteState {
     actorRole: UserRole
   ) => void;
   recordWasteDeposit: (params: {
-    category: Exclude<WasteCategory, 'residu'>;
+    category: WasteCategory;
     weight_kg: number;
     bank_sampah_unit: string;
   }) => number;
-  redeemPoints: (rewardTitle: string, pointsCost: number) => boolean;
+  redeemPoints: (params: {
+    rewardId: string;
+    rewardTitle: string;
+    pointsCost: number;
+    voucherPrefix: string;
+  }) => RewardRedemption | null;
+  updateCitizenProfile: (updates: {
+    phone_masked: string;
+    rt_code: string;
+    address_line: string;
+  }) => void;
+  deleteCitizenAccount: () => void;
 
-  // Proses 5.0 & Admin D3 (Segregation of Duties: NO D1 edit!)
+  // Admin & Export Actions
   updateTpsMasterConfig: (
     tpsId: string,
     updates: {
@@ -146,6 +177,29 @@ export const useSmartWasteStore = create<SmartWasteState>()(
       bufferSeq: 1,
       lastIngestResult: null,
       toasts: [],
+      officerShiftActive: true,
+      handoverPrefill: null,
+
+      toggleOfficerShift: () => {
+        const next = !get().officerShiftActive;
+        set({ officerShiftActive: next });
+        get().pushToast({
+          title: next ? 'Shift Pagi Aktif' : 'Shift Diakhiri',
+          message: next
+            ? 'Status petugas aktif untuk penugasan 06:00–14:00 WIB.'
+            : 'Status petugas kini tidak aktif bertugas.',
+          variant: 'info',
+          channel: 'System',
+        });
+      },
+
+      startHandoverFromSchedule: (prefill) => {
+        set({ handoverPrefill: prefill });
+      },
+
+      clearHandoverPrefill: () => {
+        set({ handoverPrefill: null });
+      },
 
       switchRole: (role) => {
         set({ currentRole: role });
@@ -163,7 +217,7 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           role,
           'MFA_OTP_VERIFIED',
           `PORTAL_${role.toUpperCase()}`,
-          `Autentikasi 2 faktor (OTP 6-digit) berhasil diverifikasi untuk peran ${role.toUpperCase()}`
+          `Autentikasi 2 langkah berhasil diverifikasi untuk peran ${role.toUpperCase()}`
         );
 
         set({
@@ -186,12 +240,12 @@ export const useSmartWasteStore = create<SmartWasteState>()(
         const entry: ToastNotification = {
           ...toast,
           id,
-          createdAt: new Date().toISOString(),
+          createdAt: getJakartaTimestamp(),
         };
         set((s) => ({ toasts: [entry, ...s.toasts].slice(0, 4) }));
         setTimeout(() => {
           set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
-        }, 5500);
+        }, 5000);
       },
 
       dismissToast: (id) => {
@@ -210,8 +264,8 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           lastIngestResult: null,
         });
         get().pushToast({
-          title: 'Seed Data Direset',
-          message: 'Dataset realistis 3 TPS Jakarta Pusat berhasil dikembalikan ke kondisi awal.',
+          title: 'Data Simulasi Dipulihkan',
+          message: 'Seluruh data awal Jakarta Pusat dan akun warga telah dikembalikan.',
           variant: 'info',
           channel: 'System',
         });
@@ -226,8 +280,8 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           offline ? 'LORAWAN_LINK_DOWN_SIMULATED' : 'LORAWAN_LINK_RESTORED',
           'GW-RAK7289-JP01',
           offline
-            ? 'Mode Offline aktif: paket penimbangan dialihkan ke Local Buffer ESP32-S3 (kapasitas >=24 jam)'
-            : 'Jaringan LoRaWAN pulih: siap menyinkronkan antrean Local Buffer ke ChirpStack'
+            ? 'Mode Offline aktif: data timbangan dialihkan ke antrean memori lokal perangkat'
+            : 'Jaringan LoRaWAN pulih: siap menyinkronkan antrean lokal'
         );
 
         set({
@@ -248,10 +302,10 @@ export const useSmartWasteStore = create<SmartWasteState>()(
         });
 
         get().pushToast({
-          title: offline ? 'Simulasi Putus Jaringan Aktif' : 'Koneksi LoRaWAN Pulih',
+          title: offline ? 'Mode Offline Aktif' : 'Koneksi Jaringan Pulih',
           message: offline
-            ? 'Node ESP32-S3 beralih ke mode Local Buffer (>=24 jam). Data timbangan disimpan di memori lokal.'
-            : 'Gateway RAK7289V2 kembali Online.',
+            ? 'Data timbangan disimpan sementara di memori lokal perangkat.'
+            : 'Gateway kembali terhubung.',
           variant: offline ? 'warning' : 'success',
           channel: 'LoRaWAN Ingest',
         });
@@ -263,7 +317,6 @@ export const useSmartWasteStore = create<SmartWasteState>()(
         const node = state.d3.device_nodes.find((n) => n.tps_id === params.tps_id);
         const deviceId = params.customDeviceId || node?.device_id || 'NODE-UNKNOWN';
 
-        // Calculate next frame counter unless replay test is forced
         const maxBufferedCounter = state.localBuffer
           .filter((b) => b.device_id === deviceId)
           .reduce((max, b) => Math.max(max, b.frame_counter), node?.last_frame_counter || 1000);
@@ -273,9 +326,8 @@ export const useSmartWasteStore = create<SmartWasteState>()(
             ? params.forceReplayCounter
             : maxBufferedCounter + 1;
 
-        const nowIso = new Date().toISOString();
+        const nowIso = getJakartaTimestamp();
 
-        // If offline mode is active, store in ESP32-S3 Local Buffer (>= 24 hours resilience)
         if (state.offlineMode) {
           const packet: BufferedLoRaPacket = {
             packet_id: `BUF-${String(state.bufferSeq).padStart(3, '0')}`,
@@ -293,8 +345,8 @@ export const useSmartWasteStore = create<SmartWasteState>()(
             bufferSeq: state.bufferSeq + 1,
             lastIngestResult: {
               accepted: true,
-              status: 'BUFFERED_LOCAL_24H',
-              message: `Disimpan ke Local Buffer ESP32-S3 (${packet.packet_id}, frame #${nextFrameCounter}). Menunggu jaringan pulih.`,
+              status: 'TERSIMPAN DI BUFFER',
+              message: `Disimpan ke antrean lokal (${packet.packet_id}, frame #${nextFrameCounter}). Menunggu jaringan pulih.`,
               logId: packet.packet_id,
               volumeM3: 0,
               frameCounter: nextFrameCounter,
@@ -303,15 +355,14 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           });
 
           get().pushToast({
-            title: `Tersimpan di Local Buffer (${packet.packet_id})`,
-            message: `${params.weight_kg.toFixed(1)} kg ${CATEGORY_MAP[params.category].label} masuk antrean flash ESP32-S3.`,
+            title: `Antrean Lokal (${packet.packet_id})`,
+            message: `${formatDecimalId(params.weight_kg)} kg ${CATEGORY_MAP[params.category].label} disimpan sementara.`,
             variant: 'warning',
             channel: 'LoRaWAN Ingest',
           });
           return;
         }
 
-        // Online: run Proses 1.0 Ingest Validation
         const seqIndex = state.d1.tps_weighing_logs.length + 1;
         const result = processTelemetryIngest(
           {
@@ -344,12 +395,12 @@ export const useSmartWasteStore = create<SmartWasteState>()(
             tps_id: params.tps_id,
             severity: 'warning' as const,
             type: 'ingest_anomaly' as const,
-            title: `Anomali Ingest Sensor Ditolak (${result.status})`,
+            title: `Anomali Sensor Ditolak`,
             message: `${tps?.name || params.tps_id}: ${result.reason}`,
             created_at: nowIso,
             acknowledged: false,
-            wa_recipient: 'Admin Infrastruktur IoT (ADM-01)',
-            wa_preview: `[SIPILAH SENSOR ANOMALI] Paket ${deviceId} frame #${nextFrameCounter} ditolak (${result.reason}).`,
+            wa_recipient: 'Admin Infrastruktur',
+            wa_preview: `[SIPILAH ANOMALI] Paket ${deviceId} frame #${nextFrameCounter} ditolak (${result.reason}).`,
           };
 
           set({
@@ -365,7 +416,7 @@ export const useSmartWasteStore = create<SmartWasteState>()(
             lastIngestResult: {
               accepted: false,
               status: result.status.toUpperCase(),
-              message: result.reason || 'Paket ditolak oleh mesin validasi Ingest 1.0',
+              message: result.reason || 'Paket ditolak oleh validasi sistem',
               logId: result.logEntry.id,
               volumeM3: 0,
               frameCounter: nextFrameCounter,
@@ -374,15 +425,14 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           });
 
           get().pushToast({
-            title: `REJECTED: ${result.status.toUpperCase()}`,
-            message: result.reason || 'Anomali telemetri terdeteksi & dicatat di Audit Log D3.',
+            title: `Data Ditolak`,
+            message: result.reason || 'Anomali telemetri dicatat pada log sistem.',
             variant: 'error',
             channel: 'LoRaWAN Ingest',
           });
           return;
         }
 
-        // Accepted! Update D1 weights, today's daily history, D3 node frame_counter, and run Proses 3.0 Alert check
         const prevWeights = state.d1.current_tps_weights[params.tps_id] || {
           organik: 0,
           anorganik: 0,
@@ -391,7 +441,9 @@ export const useSmartWasteStore = create<SmartWasteState>()(
         };
         const updatedTpsWeights = {
           ...prevWeights,
-          [params.category]: Number((prevWeights[params.category] + result.logEntry.weight_kg).toFixed(1)),
+          [params.category]: Number(
+            (prevWeights[params.category] + result.logEntry.weight_kg).toFixed(1)
+          ),
         };
 
         const allDates = state.d1.daily_history.map((h) => h.date).sort();
@@ -465,8 +517,11 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           },
           lastIngestResult: {
             accepted: true,
-            status: 'ACCEPTED (VALID)',
-            message: `Data valid disimpan ke D1: ${result.logEntry.weight_kg} kg → ${result.logEntry.volume_m3} m³ (${CATEGORY_MAP[params.category].label})`,
+            status: 'DITERIMA (VALID)',
+            message: `${formatDecimalId(result.logEntry.weight_kg)} kg → ${formatDecimalId(
+              result.logEntry.volume_m3,
+              3
+            )} m³ (${CATEGORY_MAP[params.category].label})`,
             logId: result.logEntry.id,
             volumeM3: result.logEntry.volume_m3,
             frameCounter: nextFrameCounter,
@@ -475,8 +530,8 @@ export const useSmartWasteStore = create<SmartWasteState>()(
         });
 
         get().pushToast({
-          title: `Ingest D1 Berhasil (${result.logEntry.id})`,
-          message: `${result.logEntry.weight_kg} kg (${result.logEntry.volume_m3} m³) ${CATEGORY_MAP[params.category].label} diterima dari ${deviceId}.`,
+          title: `Data Timbangan Masuk`,
+          message: `${formatDecimalId(result.logEntry.weight_kg)} kg ${CATEGORY_MAP[params.category].label} berhasil dicatat.`,
           variant: 'success',
           channel: 'LoRaWAN Ingest',
         });
@@ -517,7 +572,7 @@ export const useSmartWasteStore = create<SmartWasteState>()(
 
         let acceptedCount = 0;
         let rejectedCount = 0;
-        const nowIso = new Date().toISOString();
+        const nowIso = getJakartaTimestamp();
         const allDates = workingD1.daily_history.map((h) => h.date).sort();
         const latestDate = allDates[allDates.length - 1] || '2026-12-03';
 
@@ -599,7 +654,7 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           'system_ingest',
           'LOCAL_BUFFER_SYNC_COMPLETED',
           'GW-RAK7289-JP01',
-          `Sinkronisasi berurutan ${queued.length} paket dari Local Buffer ESP32-S3 selesai (${acceptedCount} valid, ${rejectedCount} ditolak — Zero Data Loss)`
+          `Sinkronisasi berurutan ${queued.length} paket selesai (${acceptedCount} valid, ${rejectedCount} ditolak)`
         );
         workingD3.audit_logs = [syncAudit, ...workingD3.audit_logs];
 
@@ -610,8 +665,8 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           localBuffer: [],
           lastIngestResult: {
             accepted: true,
-            status: 'BUFFER_SYNC_COMPLETE',
-            message: `${queued.length} rekaman antrean Local Buffer disinkronkan berurutan tanpa kehilangan data (${acceptedCount} diterima, ${rejectedCount} ditolak).`,
+            status: 'SINKRONISASI SELESAI',
+            message: `${queued.length} rekaman antrean lokal berhasil disinkronkan (${acceptedCount} diterima, ${rejectedCount} ditolak).`,
             logId: queued[queued.length - 1].packet_id,
             volumeM3: 0,
             frameCounter: queued[queued.length - 1].frame_counter,
@@ -620,8 +675,8 @@ export const useSmartWasteStore = create<SmartWasteState>()(
         });
 
         get().pushToast({
-          title: 'Sinkronisasi Local Buffer Berhasil',
-          message: `${queued.length} paket tertunda telah masuk ke D1 secara berurutan (Zero Data Loss).`,
+          title: 'Sinkronisasi Berhasil',
+          message: `${queued.length} paket tertunda telah masuk secara berurutan.`,
           variant: 'success',
           channel: 'LoRaWAN Ingest',
         });
@@ -629,7 +684,7 @@ export const useSmartWasteStore = create<SmartWasteState>()(
 
       recordRitHandover: (params) => {
         const state = get();
-        const nowIso = new Date().toISOString();
+        const nowIso = getJakartaTimestamp();
         const evalRes = evaluateHandoverMismatch({
           sourceCategory: params.category,
           loadedCategory: params.target_category_loaded,
@@ -659,7 +714,6 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           timestamp: nowIso,
         };
 
-        // Deduct handed-over load from current TPS floor accumulation
         const prevW = state.d1.current_tps_weights[params.tps_id] || {
           organik: 0,
           anorganik: 0,
@@ -674,7 +728,6 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           ),
         };
 
-        // Increment verified rits for today if verified
         const allDates = state.d1.daily_history.map((h) => h.date).sort();
         const latestDate = allDates[allDates.length - 1] || '2026-12-03';
         const updatedHistory = state.d1.daily_history.map((h) =>
@@ -693,7 +746,7 @@ export const useSmartWasteStore = create<SmartWasteState>()(
             severity: 'critical' as const,
             type: 'mixing_suspected' as const,
             title: `Indikasi Pencampuran / Selisih Berat (${evalRes.variancePct > 0 ? '+' : ''}${evalRes.variancePct}%)`,
-            message: `${ritId} (${tpsMeta?.name || params.tps_id}, Armada ${params.truck_rfid}): ${evalRes.reasonSummary}. Catatan petugas: ${params.mismatch_reason || '-'}`,
+            message: `${ritId} (${tpsMeta?.name || params.tps_id}, Armada ${params.truck_rfid}): ${evalRes.reasonSummary}. Catatan: ${params.mismatch_reason || '-'}`,
             created_at: nowIso,
             acknowledged: false,
             wa_recipient: `Lurah & Pengawas Sudin LH ${tpsMeta?.kecamatan || 'Jakpus'}`,
@@ -711,10 +764,17 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           `${params.tps_id} (${params.truck_rfid}): ${params.handover_weight_kg} kg vs ${params.expected_weight_kg} kg (${evalRes.variancePct > 0 ? '+' : ''}${evalRes.variancePct}%)`
         );
 
+        const updatedSchedules = params.schedule_id
+          ? state.d1.pickup_schedules.map((s) =>
+              s.schedule_id === params.schedule_id ? { ...s, status: 'selesai' as ScheduleStatus } : s
+            )
+          : state.d1.pickup_schedules;
+
         set({
           d1: {
             ...state.d1,
             rit_handovers: [newRit, ...state.d1.rit_handovers],
+            pickup_schedules: updatedSchedules,
             current_tps_weights: {
               ...state.d1.current_tps_weights,
               [params.tps_id]: updatedTpsWeights,
@@ -729,15 +789,16 @@ export const useSmartWasteStore = create<SmartWasteState>()(
             ),
             audit_logs: [audit, ...state.d3.audit_logs],
           },
+          handoverPrefill: params.schedule_id ? null : state.handoverPrefill,
         });
 
         get().pushToast({
           title: evalRes.mixingSuspected
-            ? `Peringatan Tercatat (${ritId})`
+            ? `Anomali Rit Tercatat (${ritId})`
             : `Serah-Terima Terverifikasi (${ritId})`,
           message: evalRes.mixingSuspected
-            ? `Indikasi pencampuran/selisih berat dikirim ke Dashboard Lurah & Sudin LH.`
-            : `Muatan ${params.handover_weight_kg} kg ${CATEGORY_MAP[params.category].label} berhasil diserahterimakan.`,
+            ? `Peringatan selisih berat diteruskan ke Dashboard Wilayah.`
+            : `Muatan ${formatDecimalId(params.handover_weight_kg)} kg ${CATEGORY_MAP[params.category].label} berhasil dicatat.`,
           variant: evalRes.mixingSuspected ? 'error' : 'success',
           channel: evalRes.mixingSuspected ? 'WhatsApp Push' : 'System',
         });
@@ -772,7 +833,7 @@ export const useSmartWasteStore = create<SmartWasteState>()(
 
         get().pushToast({
           title: 'Status Jadwal Diperbarui',
-          message: `Jadwal ${scheduleId} kini berstatus ${status.replace('_', ' ').toUpperCase()}.`,
+          message: `Jadwal ${scheduleId} kini berstatus ${status.replace('_', ' ')}.`,
           variant: 'info',
           channel: 'System',
         });
@@ -806,7 +867,7 @@ export const useSmartWasteStore = create<SmartWasteState>()(
 
         get().pushToast({
           title: 'Peringatan Ditindaklanjuti',
-          message: `Tiket peringatan ${alertId} telah ditandai selesai/diproses.`,
+          message: `Peringatan ${alertId} telah ditandai selesai.`,
           variant: 'success',
           channel: 'System',
         });
@@ -814,11 +875,10 @@ export const useSmartWasteStore = create<SmartWasteState>()(
 
       submitCitizenReport: (params) => {
         const state = get();
-        const nowIso = new Date().toISOString();
-        const nextNum = 43 + state.d1.citizen_reports_anonymized.length;
+        const nowIso = getJakartaTimestamp();
+        const nextNum = 46 + state.d1.citizen_reports_anonymized.length;
         const reportId = `LPR-2026-${String(nextNum).padStart(3, '0')}`;
 
-        // Anonymized ticket into D1 (NO personal identity!)
         const anonTicket = {
           report_id: reportId,
           tps_id: params.tps_id,
@@ -844,21 +904,21 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           tps_id: params.tps_id,
           severity: 'warning' as const,
           type: 'citizen_report' as const,
-          title: `Laporan Warga Baru ${reportId} (${issueLabels[params.issue_type]})`,
+          title: `Laporan Warga ${reportId} (${issueLabels[params.issue_type]})`,
           message: `Lokasi ${params.rw_code} ${params.kelurahan}: "${params.description}"`,
           created_at: nowIso,
           acknowledged: false,
           wa_recipient: `Petugas Lapangan ${params.tps_id}`,
-          wa_preview: `[SIPILAH LAPORAN WARGA] Tiket ${reportId} (${issueLabels[params.issue_type]}) di ${params.rw_code} ${params.kelurahan}.`,
+          wa_preview: `[SIPILAH LAPORAN] Tiket ${reportId} (${issueLabels[params.issue_type]}) di ${params.rw_code} ${params.kelurahan}.`,
         };
 
         const audit = makeAuditEntry(
           state.d3.audit_logs.length,
-          'ANON-CITIZEN',
+          'WARGA-ANONIM',
           'warga',
-          'CITIZEN_REPORT_CREATED_ANON',
+          'CITIZEN_REPORT_CREATED',
           reportId,
-          `Tiket anonim masuk ke D1 (${params.rw_code} - ${params.tps_id}); relasi pelapor disimpan terpisah di D2 (UU PDP)`
+          `Tiket laporan warga diterima (${params.rw_code} - ${params.tps_id}) tanpa eksposur data pribadi`
         );
 
         set({
@@ -882,7 +942,7 @@ export const useSmartWasteStore = create<SmartWasteState>()(
 
         get().pushToast({
           title: `Laporan Terkirim (${reportId})`,
-          message: 'Tiket operasional disimpan secara anonim di D1 sesuai UU PDP.',
+          message: 'Laporan Anda telah diteruskan ke petugas wilayah.',
           variant: 'success',
           channel: 'System',
         });
@@ -892,7 +952,7 @@ export const useSmartWasteStore = create<SmartWasteState>()(
 
       updateCitizenReportStatus: (reportId, status, actorRole) => {
         const state = get();
-        const nowIso = new Date().toISOString();
+        const nowIso = getJakartaTimestamp();
         const actorId = actorRole === 'petugas' ? 'PTG-01' : 'USR-PMP-01';
 
         const audit = makeAuditEntry(
@@ -918,8 +978,8 @@ export const useSmartWasteStore = create<SmartWasteState>()(
         });
 
         get().pushToast({
-          title: `Status Tiket ${reportId} Diperbarui`,
-          message: `Progres penanganan kini: ${status.toUpperCase()}. Warga mendapat pembaruan otomatis.`,
+          title: `Tiket ${reportId} Diperbarui`,
+          message: `Status penanganan kini: ${status}.`,
           variant: 'info',
           channel: 'System',
         });
@@ -927,11 +987,9 @@ export const useSmartWasteStore = create<SmartWasteState>()(
 
       recordWasteDeposit: (params) => {
         const state = get();
-        const nowIso = new Date().toISOString();
-        const pointsEarned = Math.round(
-          params.weight_kg * CATEGORY_MAP[params.category].pointsPerKg
-        );
-        const depId = `DEP-2026-${113 + state.d2.waste_deposits.length}`;
+        const nowIso = getJakartaTimestamp();
+        const pointsEarned = Math.round(params.weight_kg * CATEGORY_MAP[params.category].pointsPerKg);
+        const depId = `DEP-2026-${119 + state.d2.waste_deposits.length}`;
 
         const newDep = {
           deposit_id: depId,
@@ -943,22 +1001,27 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           timestamp: nowIso,
         };
 
-        // Update anonymous RW 04 aggregate slightly in D1
-        const updatedRw = state.d1.rw_compliance.map((rw) => {
-          if (rw.rw_label === state.d2.citizen_profile.rw_code && rw.kelurahan === state.d2.citizen_profile.kelurahan) {
-            const nextSorting = Math.min(rw.total_rumah_rw, rw.jumlah_rumah_memilah + 1);
-            const nextPct = Number(((nextSorting / rw.total_rumah_rw) * 100).toFixed(1));
-            const nextTrend = rw.monthly_trend.map((m, i) =>
-              i === rw.monthly_trend.length - 1 ? { ...m, pct: nextPct } : m
-            );
-            return {
-              ...rw,
-              jumlah_rumah_memilah: nextSorting,
-              monthly_trend: nextTrend,
-            };
-          }
-          return rw;
-        });
+        const updatedRw =
+          params.category === 'residu'
+            ? state.d1.rw_compliance
+            : state.d1.rw_compliance.map((rw) => {
+                if (
+                  rw.rw_label === state.d2.citizen_profile.rw_code &&
+                  rw.kelurahan === state.d2.citizen_profile.kelurahan
+                ) {
+                  const nextSorting = Math.min(rw.total_rumah_rw, rw.jumlah_rumah_memilah + 1);
+                  const nextPct = Number(((nextSorting / rw.total_rumah_rw) * 100).toFixed(1));
+                  const nextTrend = rw.monthly_trend.map((m, i) =>
+                    i === rw.monthly_trend.length - 1 ? { ...m, pct: nextPct } : m
+                  );
+                  return {
+                    ...rw,
+                    jumlah_rumah_memilah: nextSorting,
+                    monthly_trend: nextTrend,
+                  };
+                }
+                return rw;
+              });
 
         set({
           d1: {
@@ -976,8 +1039,14 @@ export const useSmartWasteStore = create<SmartWasteState>()(
         });
 
         get().pushToast({
-          title: `+${pointsEarned} Poin Bank Sampah!`,
-          message: `Setoran ${params.weight_kg.toFixed(1)} kg ${CATEGORY_MAP[params.category].label} berhasil dicatat di D2.`,
+          title:
+            pointsEarned > 0
+              ? `+${pointsEarned.toLocaleString('id-ID')} Poin Bank Sampah`
+              : 'Setoran Residu Tercatat',
+          message:
+            pointsEarned > 0
+              ? `Setoran ${formatDecimalId(params.weight_kg)} kg ${CATEGORY_MAP[params.category].label} berhasil disimpan.`
+              : `Setoran ${formatDecimalId(params.weight_kg)} kg Residu tercatat tanpa penambahan poin.`,
           variant: 'success',
           channel: 'System',
         });
@@ -985,17 +1054,32 @@ export const useSmartWasteStore = create<SmartWasteState>()(
         return pointsEarned;
       },
 
-      redeemPoints: (rewardTitle, pointsCost) => {
+      redeemPoints: ({ rewardId, rewardTitle, pointsCost, voucherPrefix }) => {
         const state = get();
         if (state.d2.citizen_profile.points_balance < pointsCost) {
           get().pushToast({
-            title: 'Poin Belum Mencukupi',
-            message: `Saldo Anda ${state.d2.citizen_profile.points_balance} poin, dibutuhkan ${pointsCost} poin.`,
+            title: 'Saldo Poin Belum Cukup',
+            message: `Saldo Anda ${state.d2.citizen_profile.points_balance.toLocaleString(
+              'id-ID'
+            )} poin, dibutuhkan ${pointsCost.toLocaleString('id-ID')} poin.`,
             variant: 'warning',
             channel: 'System',
           });
-          return false;
+          return null;
         }
+
+        const nowIso = getJakartaTimestamp();
+        const randomDigits = String(1000 + ((Date.now() + state.d2.reward_redemptions.length * 137) % 9000));
+        const voucherCode = `${voucherPrefix}-2612-${randomDigits}`;
+        const redemption: RewardRedemption = {
+          redemption_id: `RDM-2026-${String(state.d2.reward_redemptions.length + 3).padStart(2, '0')}`,
+          citizen_uid: state.d2.citizen_profile.citizen_uid,
+          reward_id: rewardId,
+          reward_title: rewardTitle,
+          points_spent: pointsCost,
+          voucher_code: voucherCode,
+          timestamp: nowIso,
+        };
 
         set({
           d2: {
@@ -1004,16 +1088,89 @@ export const useSmartWasteStore = create<SmartWasteState>()(
               ...state.d2.citizen_profile,
               points_balance: state.d2.citizen_profile.points_balance - pointsCost,
             },
+            reward_redemptions: [redemption, ...state.d2.reward_redemptions],
           },
         });
 
         get().pushToast({
-          title: 'Penukaran Poin Berhasil!',
-          message: `${rewardTitle} berhasil ditukar (-${pointsCost} poin).`,
+          title: 'Penukaran Poin Berhasil',
+          message: `${rewardTitle} • Kode Voucher: ${voucherCode}`,
           variant: 'success',
           channel: 'System',
         });
-        return true;
+
+        return redemption;
+      },
+
+      updateCitizenProfile: (updates) => {
+        const state = get();
+        set({
+          d2: {
+            ...state.d2,
+            citizen_profile: {
+              ...state.d2.citizen_profile,
+              phone_masked: updates.phone_masked,
+              rt_code: updates.rt_code,
+              address_line: updates.address_line,
+            },
+          },
+        });
+
+        get().pushToast({
+          title: 'Profil Diperbarui',
+          message: 'Data kontak dan alamat registrasi berhasil disimpan.',
+          variant: 'success',
+          channel: 'System',
+        });
+      },
+
+      deleteCitizenAccount: () => {
+        const state = get();
+        const audit = makeAuditEntry(
+          state.d3.audit_logs.length,
+          'WARGA-SELF',
+          'warga',
+          'CITIZEN_ACCOUNT_DELETED',
+          state.d2.citizen_profile.member_id,
+          'Data profil pribadi, riwayat setoran individu, dan poin dihapus permanen atas permintaan pemilik akun; data agregat TPS tetap anonim'
+        );
+
+        set({
+          d2: {
+            citizen_profile: {
+              citizen_uid: '',
+              member_id: '-',
+              display_name: 'Akun Dihapus',
+              nik_masked: '-',
+              rt_code: '-',
+              rw_code: 'RW 04',
+              kelurahan: 'Cempaka Putih Barat',
+              kecamatan: 'Cempaka Putih',
+              address_line: '-',
+              bank_sampah_unit: '-',
+              tps_terdekat: 'TPS-CPB-01',
+              phone_masked: '-',
+              consent_uu_pdp: false,
+              retention_expiry: '-',
+              points_balance: 0,
+              account_deleted: true,
+            },
+            waste_deposits: [],
+            reward_redemptions: [],
+            my_report_links: [],
+          },
+          d3: {
+            ...state.d3,
+            audit_logs: [audit, ...state.d3.audit_logs],
+          },
+        });
+
+        get().pushToast({
+          title: 'Akun Warga Dihapus Permanen',
+          message: 'Data pribadi telah dihapus. Klik tombol Reset di bilah atas jika ingin memulihkan akun demo.',
+          variant: 'info',
+          channel: 'System',
+        });
       },
 
       updateTpsMasterConfig: (tpsId, updates) => {
@@ -1038,8 +1195,8 @@ export const useSmartWasteStore = create<SmartWasteState>()(
         });
 
         get().pushToast({
-          title: 'Konfigurasi Master D3 Disimpan',
-          message: `Parameter ambang batas ${tpsId} diperbarui & tercatat di Immutable Audit Log.`,
+          title: 'Pengaturan TPS Disimpan',
+          message: `Parameter ${tpsId} berhasil diperbarui.`,
           variant: 'success',
           channel: 'System',
         });
@@ -1052,7 +1209,7 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           'ADM-01',
           'admin',
           'UPDATE_DENSITY_FACTORS',
-          'D3_WASTE_DENSITY',
+          'WASTE_DENSITY',
           `Kalibrasi massa jenis (kg/m³): Org=${factors.organik}, Ano=${factors.anorganik}, B3=${factors.b3}, Res=${factors.residu}`
         );
 
@@ -1065,8 +1222,8 @@ export const useSmartWasteStore = create<SmartWasteState>()(
         });
 
         get().pushToast({
-          title: 'Faktor Massa Jenis Diperbarui',
-          message: 'Konversi otomatis berat (kg) ke volume (m³) telah dikalibrasi ulang.',
+          title: 'Massa Jenis Diperbarui',
+          message: 'Konversi berat ke volume berhasil dikalibrasi.',
           variant: 'success',
           channel: 'System',
         });
@@ -1106,7 +1263,7 @@ export const useSmartWasteStore = create<SmartWasteState>()(
           'pimpinan',
           'EXPORT_FORMAT_6',
           targetSystem,
-          `Unduh berkas ${format.toUpperCase()} Format 6 Pergub 77/2020 (${period}, ${rowCount} RW agregat anonim)`
+          `Unduh berkas ${format.toUpperCase()} Format 6 (${period}, ${rowCount} RW agregat anonim)`
         );
 
         set({
@@ -1118,14 +1275,14 @@ export const useSmartWasteStore = create<SmartWasteState>()(
 
         get().pushToast({
           title: `Berkas Format 6 (.${format.toUpperCase()}) Diunduh`,
-          message: `Siap diunggah ke ${targetSystem} (${rowCount} RW agregat anonim sesuai UU PDP).`,
+          message: `Siap dikirim ke ${targetSystem} (${rowCount} RW agregat anonim).`,
           variant: 'success',
           channel: 'System',
         });
       },
     }),
     {
-      name: 'sipilah-jakpus-smart-waste-v1',
+      name: 'sipilah-jakpus-smart-waste-v4',
       partialize: (state) => ({
         d1: state.d1,
         d2: state.d2,
@@ -1135,6 +1292,7 @@ export const useSmartWasteStore = create<SmartWasteState>()(
         offlineMode: state.offlineMode,
         localBuffer: state.localBuffer,
         bufferSeq: state.bufferSeq,
+        officerShiftActive: state.officerShiftActive,
       }),
     }
   )

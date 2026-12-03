@@ -1,18 +1,34 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertOctagon,
+  ArrowRight,
   CheckCircle2,
   ChevronRight,
+  Link2,
   QrCode,
   Scale,
   ShieldAlert,
   Truck,
+  X,
 } from 'lucide-react';
 import { InfoTooltip } from '../../components/common/InfoTooltip';
+import { usePwaDevicePreset } from '../../components/layout/MobilePwaShell';
 import { CATEGORY_MAP, convertKgToVolumeM3, WASTE_CATEGORIES } from '../../constants/wasteCategories';
 import { evaluateHandoverMismatch } from '../../services/alertEngine';
 import { useSmartWasteStore } from '../../store/useSmartWasteStore';
 import { WasteCategory } from '../../types';
+import { formatDecimalId } from '../../utils/formatters';
+
+type QuickFilter = 'all' | 'Cempaka Putih' | 'Kemayoran' | 'mine';
+
+const SHORT_TRUCK_LABELS: Record<string, string> = {
+  'TRK-JP-01': 'TRK-JP-01 — Rahmat',
+  'TRK-JP-02': 'TRK-JP-02 — Dedi',
+  'TRK-JP-03': 'TRK-JP-03 — Suryadi',
+};
+
+const MY_ASSIGNED_TRUCKS = new Set(['TRK-JP-01', 'TRK-JP-02']);
 
 const MISMATCH_REASONS = [
   'Sebagian muatan menyusut karena air lindi di TPS',
@@ -22,11 +38,18 @@ const MISMATCH_REASONS = [
 ];
 
 export const HandoverPage: React.FC = () => {
+  const devicePreset = usePwaDevicePreset();
+  const isTablet = devicePreset === 'tablet';
+
   const d1 = useSmartWasteStore((s) => s.d1);
   const d3 = useSmartWasteStore((s) => s.d3);
+  const handoverPrefill = useSmartWasteStore((s) => s.handoverPrefill);
+  const clearHandoverPrefill = useSmartWasteStore((s) => s.clearHandoverPrefill);
   const recordRitHandover = useSmartWasteStore((s) => s.recordRitHandover);
 
+  const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [linkedScheduleId, setLinkedScheduleId] = useState<string | null>(null);
   const [selectedTpsId, setSelectedTpsId] = useState<string>('TPS-CPB-01');
   const [selectedTruckRfid, setSelectedTruckRfid] = useState<string>('TRK-JP-01');
   const [scanningSim, setScanningSim] = useState(false);
@@ -36,10 +59,39 @@ export const HandoverPage: React.FC = () => {
   const [handoverKgInput, setHandoverKgInput] = useState<string>('415');
   const [selectedReason, setSelectedReason] = useState<string>(MISMATCH_REASONS[0]);
 
-  const trucks = useMemo(
-    () => d3.vehicles.filter((v) => v.type === 'truk_compactor'),
-    [d3.vehicles]
-  );
+  // Apply prefill automatically when navigating from Jadwal ("Lanjut Serah-Terima ->")
+  useEffect(() => {
+    if (!handoverPrefill) return;
+    setLinkedScheduleId(handoverPrefill.scheduleId);
+    setSelectedTpsId(handoverPrefill.tpsId);
+    setSelectedTruckRfid(handoverPrefill.truckRfid);
+    setSelectedCategory(handoverPrefill.category);
+    setLoadedAsCategory(handoverPrefill.category);
+
+    const readyKg = Math.min(
+      2100,
+      d1.current_tps_weights[handoverPrefill.tpsId]?.[handoverPrefill.category] ?? 350
+    );
+    setHandoverKgInput(String(readyKg > 0 ? readyKg : 150));
+    setStep(2);
+  }, [handoverPrefill, d1.current_tps_weights]);
+
+  const filteredTpsList = useMemo(() => {
+    return d3.master_tps.filter((t) => {
+      if (quickFilter === 'Cempaka Putih') return t.kecamatan === 'Cempaka Putih';
+      if (quickFilter === 'Kemayoran') return t.kecamatan === 'Kemayoran';
+      if (quickFilter === 'mine') return t.kecamatan === 'Cempaka Putih';
+      return true;
+    });
+  }, [d3.master_tps, quickFilter]);
+
+  const trucks = useMemo(() => {
+    const allTrucks = d3.vehicles.filter((v) => v.type === 'truk_compactor');
+    if (quickFilter === 'mine') {
+      return allTrucks.filter((t) => MY_ASSIGNED_TRUCKS.has(t.rfid));
+    }
+    return allTrucks;
+  }, [d3.vehicles, quickFilter]);
 
   const currentTpsWeights = d1.current_tps_weights[selectedTpsId] || {
     organik: 0,
@@ -71,7 +123,7 @@ export const HandoverPage: React.FC = () => {
       const readyKg = Math.min(2100, d1.current_tps_weights[selectedTpsId]?.[selectedCategory] ?? 350);
       setHandoverKgInput(String(readyKg));
       setStep(2);
-    }, 450);
+    }, 400);
   };
 
   const parsedHandoverKg = Math.max(0, Number(handoverKgInput) || 0);
@@ -96,12 +148,39 @@ export const HandoverPage: React.FC = () => {
       expected_weight_kg: expectedCategoryWeight,
       handover_weight_kg: parsedHandoverKg,
       mismatch_reason: verificationPreview.mixingSuspected ? selectedReason : undefined,
+      schedule_id: linkedScheduleId || undefined,
     });
+    setLinkedScheduleId(null);
     setStep(1);
   };
 
+  const activeTpsMeta = d3.master_tps.find((t) => t.tps_id === selectedTpsId);
+
   return (
     <div className="space-y-4">
+      {/* Linked Schedule Prefill Banner */}
+      {linkedScheduleId && (
+        <div className="px-3.5 py-2.5 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-between gap-2 text-xs text-teal-900">
+          <span className="inline-flex items-center gap-1.5 font-semibold truncate">
+            <Link2 className="w-3.5 h-3.5 text-[#0F766E] shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              Terhubung Jadwal {linkedScheduleId} • {selectedTruckRfid}
+            </span>
+          </span>
+          <button
+            type="button"
+            aria-label="Lepas tautan jadwal"
+            onClick={() => {
+              setLinkedScheduleId(null);
+              clearHandoverPrefill();
+            }}
+            className="text-teal-700 hover:text-teal-950 p-0.5 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {/* Compact 3-Step Indicator */}
       <div className="grid grid-cols-3 gap-2">
         {[
@@ -116,7 +195,7 @@ export const HandoverPage: React.FC = () => {
               key={s.num}
               type="button"
               onClick={() => setStep(s.num as 1 | 2 | 3)}
-              className={`min-h-[44px] rounded-xl px-2 py-2 text-xs font-semibold border transition-colors cursor-pointer ${
+              className={`min-h-[42px] rounded-xl px-2 py-2 text-xs font-semibold border transition-colors cursor-pointer ${
                 active
                   ? 'bg-[#0F766E] text-white border-[#0F766E]'
                   : done
@@ -130,12 +209,36 @@ export const HandoverPage: React.FC = () => {
         })}
       </div>
 
-      {/* STEP 1: Pilih TPS & Pindai RFID/QR Armada */}
+      {/* STEP 1: Filter Cepat, Pilih TPS & Armada */}
       {step === 1 && (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-4">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-slate-600">Pilih Lokasi TPS</p>
-            {d3.master_tps.map((tps) => {
+          {/* Quick Filter Chips */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {(
+              [
+                { id: 'all', label: 'Semua TPS' },
+                { id: 'Cempaka Putih', label: 'Cempaka Putih' },
+                { id: 'Kemayoran', label: 'Kemayoran' },
+                { id: 'mine', label: 'Armada Saya' },
+              ] as const
+            ).map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setQuickFilter(chip.id)}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  quickFilter === chip.id
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+
+          <div className={`grid gap-2.5 ${isTablet ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {filteredTpsList.map((tps) => {
               const w = d1.current_tps_weights[tps.tps_id] || {
                 organik: 0,
                 anorganik: 0,
@@ -151,61 +254,80 @@ export const HandoverPage: React.FC = () => {
                   key={tps.tps_id}
                   type="button"
                   onClick={() => setSelectedTpsId(tps.tps_id)}
-                  className={`w-full min-h-[56px] p-3.5 rounded-xl border text-left flex items-center justify-between transition-colors cursor-pointer ${
+                  className={`w-full p-3.5 rounded-xl border text-left space-y-2.5 transition-colors cursor-pointer ${
                     selected
-                      ? 'border-[#0F766E] bg-teal-50/60 ring-1 ring-[#0F766E]'
+                      ? 'border-[#0F766E] bg-teal-50/50 ring-1 ring-[#0F766E]'
                       : 'border-slate-200 bg-white hover:bg-slate-50'
                   }`}
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">{tps.name}</p>
-                    <p className="text-xs text-slate-500 tabular-nums">
-                      Siap angkut: {totalKg.toLocaleString('id-ID')} kg
-                    </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-900 truncate">{tps.name}</p>
+                      <p className="text-xs text-slate-500 tabular-nums">
+                        Siap angkut: {formatDecimalId(totalKg, 0)} kg
+                      </p>
+                    </div>
+                    <span
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums shrink-0 ${
+                        pct >= 95
+                          ? 'bg-red-600 text-white'
+                          : pct >= 80
+                          ? 'bg-amber-500 text-white'
+                          : 'bg-emerald-600 text-white'
+                      }`}
+                    >
+                      {pct.toFixed(0)}%
+                    </span>
                   </div>
-                  <span
-                    className={`text-xs font-bold px-2.5 py-1 rounded-full tabular-nums ${
-                      pct >= 95
-                        ? 'bg-red-600 text-white'
-                        : pct >= 80
-                        ? 'bg-amber-500 text-white'
-                        : 'bg-emerald-600 text-white'
-                    }`}
-                  >
-                    {pct.toFixed(0)}%
-                  </span>
+
+                  {/* 4-Category Ready Weight Badges */}
+                  <div className="grid grid-cols-4 gap-1 text-center tabular-nums">
+                    {WASTE_CATEGORIES.map((cat) => (
+                      <div
+                        key={cat.key}
+                        className="py-1 px-1 rounded-lg bg-slate-50 border border-slate-200/60"
+                      >
+                        <p className="text-[9px] font-bold" style={{ color: cat.colorHex }}>
+                          {cat.shortLabel}
+                        </p>
+                        <p className="text-[11px] font-bold text-slate-800">{w[cat.key]}</p>
+                      </div>
+                    ))}
+                  </div>
                 </button>
               );
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={handleSimulateRfidScan}
-            disabled={scanningSim}
-            className="w-full min-h-[54px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <QrCode className="w-5 h-5 text-teal-400" aria-hidden="true" />
-            <span>{scanningSim ? 'Memindai armada...' : 'Pindai RFID / QR Armada'}</span>
-          </button>
-
-          <div>
-            <label htmlFor="truck-select" className="block text-xs font-medium text-slate-500 mb-1">
-              Atau pilih armada
-            </label>
-            <select
-              id="truck-select"
-              aria-label="Pilih armada truk pengangkut"
-              value={selectedTruckRfid}
-              onChange={(e) => setSelectedTruckRfid(e.target.value)}
-              className="w-full min-h-[46px] px-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-900 cursor-pointer"
+          <div className={`grid gap-3 ${isTablet ? 'grid-cols-2 items-end' : 'grid-cols-1'}`}>
+            <button
+              type="button"
+              onClick={handleSimulateRfidScan}
+              disabled={scanningSim}
+              className="w-full min-h-[48px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-              {trucks.map((tr) => (
-                <option key={tr.rfid} value={tr.rfid}>
-                  {tr.rfid} — {tr.label}
-                </option>
-              ))}
-            </select>
+              <QrCode className="w-4 h-4 text-teal-400" aria-hidden="true" />
+              <span>{scanningSim ? 'Memindai armada...' : 'Pindai RFID / QR Armada'}</span>
+            </button>
+
+            <div>
+              <label htmlFor="truck-select" className="block text-xs font-medium text-slate-500 mb-1">
+                Armada Pengangkut
+              </label>
+              <select
+                id="truck-select"
+                aria-label="Pilih armada truk pengangkut"
+                value={selectedTruckRfid}
+                onChange={(e) => setSelectedTruckRfid(e.target.value)}
+                className="w-full min-h-[46px] px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900 cursor-pointer"
+              >
+                {trucks.map((tr) => (
+                  <option key={tr.rfid} value={tr.rfid}>
+                    {SHORT_TRUCK_LABELS[tr.rfid] || `${tr.rfid} — ${tr.label}`}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <button
@@ -215,25 +337,28 @@ export const HandoverPage: React.FC = () => {
               setHandoverKgInput(String(readyKg));
               setStep(2);
             }}
-            className="w-full min-h-[50px] rounded-xl bg-[#0F766E] hover:bg-teal-800 text-white font-semibold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full min-h-[48px] rounded-xl bg-[#0F766E] hover:bg-teal-800 text-white font-semibold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <span>Lanjut</span>
+            <span>Lanjut Pilih Muatan</span>
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       )}
 
-      {/* STEP 2: Pilih Kategori & Konfirmasi Berat Muat */}
+      {/* STEP 2: Pilih Kategori & Konfirmasi Berat */}
       {step === 2 && (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-4">
           <div className="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/70 text-xs">
-            <span className="font-semibold text-slate-700">{selectedTpsId}</span>
-            <span className="font-mono font-bold text-[#0F766E] flex items-center gap-1">
-              <Truck className="w-3.5 h-3.5" aria-hidden="true" /> {selectedTruckRfid}
+            <span className="font-semibold text-slate-700 truncate">
+              {activeTpsMeta?.name || selectedTpsId}
+            </span>
+            <span className="font-mono font-bold text-[#0F766E] flex items-center gap-1 shrink-0 ml-2">
+              <Truck className="w-3.5 h-3.5" aria-hidden="true" />
+              {SHORT_TRUCK_LABELS[selectedTruckRfid] || selectedTruckRfid}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className={`grid gap-2.5 ${isTablet ? 'grid-cols-4' : 'grid-cols-2'}`}>
             {WASTE_CATEGORIES.map((cat) => {
               const availKg = currentTpsWeights[cat.key] || 0;
               const availM3 = convertKgToVolumeM3(availKg, cat.key, d3.density_factors);
@@ -248,38 +373,35 @@ export const HandoverPage: React.FC = () => {
                     borderColor: active ? cat.colorHex : undefined,
                     backgroundColor: active ? `${cat.colorHex}12` : undefined,
                   }}
-                  className={`min-h-[80px] p-3 rounded-xl border-2 text-left transition-colors flex flex-col justify-between cursor-pointer ${
+                  className={`min-h-[76px] p-3 rounded-xl border-2 text-left transition-colors flex flex-col justify-between cursor-pointer ${
                     active ? '' : 'border-slate-200 bg-white'
                   }`}
                 >
                   <span
-                    className="inline-block w-fit text-[11px] font-semibold px-2 py-0.5 rounded text-white"
+                    className="inline-block w-fit text-[10px] font-semibold px-2 py-0.5 rounded text-white"
                     style={{ backgroundColor: cat.colorHex }}
                   >
-                    {cat.label}
+                    {cat.key === 'b3' ? 'B3' : cat.label}
                   </span>
                   <div className="mt-2 tabular-nums">
                     <p className="text-base font-bold text-slate-900">
-                      {availKg.toLocaleString('id-ID')} kg
+                      {formatDecimalId(availKg, 0)} kg
                     </p>
-                    <p className="text-[11px] text-slate-500">{availM3.toFixed(2)} m³</p>
+                    <p className="text-[11px] text-slate-500">{formatDecimalId(availM3, 2)} m³</p>
                   </div>
                 </button>
               );
             })}
           </div>
 
-          <div className="space-y-3">
+          <div className={`grid gap-3 ${isTablet ? 'grid-cols-2 items-end' : 'grid-cols-1'}`}>
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label
-                  htmlFor="handover-weight"
-                  className="text-xs font-semibold text-slate-700"
-                >
+                <label htmlFor="handover-weight" className="text-xs font-semibold text-slate-700">
                   Berat Serah-Terima (kg)
                 </label>
                 <span className="text-xs text-slate-500 tabular-nums">
-                  Timbangan TPS: <strong>{expectedCategoryWeight} kg</strong>
+                  TPS: <strong>{formatDecimalId(expectedCategoryWeight, 0)} kg</strong>
                 </span>
               </div>
               <input
@@ -291,16 +413,13 @@ export const HandoverPage: React.FC = () => {
                 max="3000"
                 value={handoverKgInput}
                 onChange={(e) => setHandoverKgInput(e.target.value)}
-                className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 text-lg font-bold text-slate-900 focus:border-[#0F766E] focus:outline-none tabular-nums"
+                className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-base font-bold text-slate-900 focus:border-[#0F766E] focus:outline-none tabular-nums"
               />
             </div>
 
             <div>
               <div className="flex items-center gap-1 mb-1">
-                <label
-                  htmlFor="truck-compartment"
-                  className="text-xs font-medium text-slate-600"
-                >
+                <label htmlFor="truck-compartment" className="text-xs font-medium text-slate-600">
                   Kompartemen Muat Armada
                 </label>
                 <InfoTooltip
@@ -310,7 +429,7 @@ export const HandoverPage: React.FC = () => {
                   content={
                     <p>
                       Jika sampah terpilah dimuat ke truk residu atau selisih berat melebihi ±5%,
-                      sistem akan menandai rit sebagai anomali untuk pengawasan wilayah.
+                      sistem menandai rit sebagai anomali untuk pengawasan wilayah.
                     </p>
                   }
                 />
@@ -336,14 +455,14 @@ export const HandoverPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="w-1/3 min-h-[50px] rounded-xl border border-slate-200 font-semibold text-xs text-slate-700 cursor-pointer"
+              className="w-1/3 min-h-[48px] rounded-xl border border-slate-200 font-semibold text-xs text-slate-700 cursor-pointer"
             >
               Kembali
             </button>
             <button
               type="button"
               onClick={() => setStep(3)}
-              className="flex-1 min-h-[50px] rounded-xl bg-[#0F766E] hover:bg-teal-800 text-white font-semibold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 min-h-[48px] rounded-xl bg-[#0F766E] hover:bg-teal-800 text-white font-semibold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <span>Periksa Kecocokan</span>
               <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -356,10 +475,10 @@ export const HandoverPage: React.FC = () => {
       {step === 3 && (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-4">
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 space-y-2 text-xs tabular-nums">
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-2">
               <span className="text-slate-500">TPS & Armada</span>
-              <strong className="text-slate-900">
-                {selectedTpsId} • {selectedTruckRfid}
+              <strong className="text-slate-900 text-right">
+                {selectedTpsId} • {SHORT_TRUCK_LABELS[selectedTruckRfid] || selectedTruckRfid}
               </strong>
             </div>
             <div className="flex justify-between">
@@ -370,33 +489,40 @@ export const HandoverPage: React.FC = () => {
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Timbangan TPS</span>
-              <strong className="text-slate-900">{expectedCategoryWeight.toFixed(1)} kg</strong>
+              <strong className="text-slate-900">
+                {formatDecimalId(expectedCategoryWeight)} kg
+              </strong>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Berat Serah-Terima</span>
               <strong className="text-slate-900">
-                {parsedHandoverKg.toFixed(1)} kg ({verificationPreview.variancePct > 0 ? '+' : ''}
-                {verificationPreview.variancePct}%)
+                {formatDecimalId(parsedHandoverKg)} kg (
+                {verificationPreview.variancePct > 0 ? '+' : ''}
+                {formatDecimalId(verificationPreview.variancePct, 2)}%)
               </strong>
             </div>
           </div>
 
           {!verificationPreview.mixingSuspected ? (
-            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5">
+              <CheckCircle2
+                className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
               <div>
-                <p className="text-sm font-bold text-emerald-900">Kategori & Berat Cocok</p>
+                <p className="text-xs font-bold text-emerald-900">Kategori & Berat Cocok</p>
                 <p className="text-xs text-emerald-800 mt-0.5">
-                  Selisih {verificationPreview.variancePct}% berada dalam batas toleransi ±5%.
+                  Selisih {formatDecimalId(verificationPreview.variancePct, 2)}% berada dalam batas
+                  toleransi ±5%.
                 </p>
               </div>
             </div>
           ) : (
-            <div className="p-4 rounded-xl bg-red-50 border border-red-200 space-y-3">
-              <div className="flex items-start gap-3">
+            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 space-y-3">
+              <div className="flex items-start gap-2.5">
                 <AlertOctagon className="w-5 h-5 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
-                  <p className="text-sm font-bold text-red-900">Indikasi Pencampuran / Selisih</p>
+                  <p className="text-xs font-bold text-red-900">Indikasi Pencampuran / Selisih</p>
                   <p className="text-xs text-red-800 mt-0.5">{verificationPreview.reasonSummary}</p>
                 </div>
               </div>
@@ -413,7 +539,7 @@ export const HandoverPage: React.FC = () => {
                   aria-label="Alasan ketidaksesuaian muatan"
                   value={selectedReason}
                   onChange={(e) => setSelectedReason(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-lg border border-red-200 bg-white text-xs font-medium text-slate-800 cursor-pointer"
+                  className="w-full min-h-[42px] px-3 rounded-lg border border-red-200 bg-white text-xs font-medium text-slate-800 cursor-pointer"
                 >
                   {MISMATCH_REASONS.map((r) => (
                     <option key={r} value={r}>
@@ -429,14 +555,14 @@ export const HandoverPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="w-1/3 min-h-[52px] rounded-xl border border-slate-200 font-semibold text-xs text-slate-700 cursor-pointer"
+              className="w-1/3 min-h-[48px] rounded-xl border border-slate-200 font-semibold text-xs text-slate-700 cursor-pointer"
             >
               Ubah
             </button>
             <button
               type="button"
               onClick={handleConfirmHandover}
-              className={`flex-1 min-h-[52px] rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer ${
+              className={`flex-1 min-h-[48px] rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer ${
                 verificationPreview.mixingSuspected
                   ? 'bg-red-600 hover:bg-red-700'
                   : 'bg-[#0F766E] hover:bg-teal-800'
@@ -458,18 +584,24 @@ export const HandoverPage: React.FC = () => {
         </div>
       )}
 
-      {/* Riwayat Rit Hari Ini */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
+      {/* Compact Recent Rit Preview + Link to Riwayat Rit */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-2.5">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
             <Scale className="w-4 h-4 text-[#0F766E]" aria-hidden="true" />
-            <span>Riwayat Rit Hari Ini</span>
+            <span>Rit Terbaru</span>
           </h2>
-          <span className="text-xs text-slate-500 tabular-nums">{d1.rit_handovers.length} rit</span>
+          <Link
+            to="/petugas/riwayat"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] hover:underline"
+          >
+            <span>Lihat Semua</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </Link>
         </div>
 
-        <div className="space-y-2">
-          {d1.rit_handovers.slice(0, 5).map((rit) => {
+        <div className={`grid gap-2 ${isTablet ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          {d1.rit_handovers.slice(0, 2).map((rit) => {
             const cat = CATEGORY_MAP[rit.category];
             const flagged = rit.status === 'mismatch_flagged';
             return (
@@ -496,8 +628,9 @@ export const HandoverPage: React.FC = () => {
                     {cat.label}
                   </span>
                   <span className="font-semibold text-slate-900">
-                    {rit.handover_weight_kg} kg ({rit.variance_pct > 0 ? '+' : ''}
-                    {rit.variance_pct}%)
+                    {formatDecimalId(rit.handover_weight_kg)} kg (
+                    {rit.variance_pct > 0 ? '+' : ''}
+                    {formatDecimalId(rit.variance_pct, 1)}%)
                   </span>
                 </div>
               </div>

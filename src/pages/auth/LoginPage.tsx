@@ -31,7 +31,7 @@ export const LoginPage: React.FC = () => {
   const roleRoutes: Record<UserRole, string> = {
     pimpinan: '/dashboard',
     petugas: '/petugas',
-    warga: '/warga',
+    warga: '/warga/poin-rw',
     admin: '/admin',
   };
 

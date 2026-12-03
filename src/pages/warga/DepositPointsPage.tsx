@@ -1,26 +1,25 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Coins, Gift, PlusCircle, Recycle, TrendingUp } from 'lucide-react';
-import { InfoTooltip } from '../../components/common/InfoTooltip';
-import { BANK_SAMPAH_CATALOG, CATEGORY_MAP } from '../../constants/wasteCategories';
+import { Link } from 'react-router-dom';
+import { ArrowRight, ChevronDown, PlusCircle, Recycle, TrendingUp } from 'lucide-react';
+import { WargaPointSummaryCard } from '../../components/warga/WargaPointSummaryCard';
+import { usePwaDevicePreset } from '../../components/layout/MobilePwaShell';
+import { CATEGORY_MAP, WASTE_CATEGORIES } from '../../constants/wasteCategories';
 import { useSmartWasteStore } from '../../store/useSmartWasteStore';
 import { WasteCategory } from '../../types';
+import { formatDecimalId, formatIntegerId } from '../../utils/formatters';
 
 export const DepositPointsPage: React.FC = () => {
+  const devicePreset = usePwaDevicePreset();
+  const isTablet = devicePreset === 'tablet';
   const d1 = useSmartWasteStore((s) => s.d1);
   const d2 = useSmartWasteStore((s) => s.d2);
   const recordWasteDeposit = useSmartWasteStore((s) => s.recordWasteDeposit);
-  const redeemPoints = useSmartWasteStore((s) => s.redeemPoints);
 
-  const [category, setCategory] = useState<Exclude<WasteCategory, 'residu'>>('anorganik');
-  const [weightInput, setWeightInput] = useState<string>('3.5');
-  const [showCatalog, setShowCatalog] = useState<boolean>(false);
+  const [category, setCategory] = useState<WasteCategory>('anorganik');
+  const [weightInput, setWeightInput] = useState<string>('2.5');
+  const [showRwTrend, setShowRwTrend] = useState<boolean>(false);
 
   const profile = d2.citizen_profile;
-
-  const totalDepositedKg = useMemo(
-    () => d2.waste_deposits.reduce((sum, dep) => sum + dep.weight_kg, 0),
-    [d2.waste_deposits]
-  );
 
   const myRwStats = useMemo(
     () =>
@@ -30,177 +29,140 @@ export const DepositPointsPage: React.FC = () => {
     [d1.rw_compliance, profile.rw_code, profile.kelurahan]
   );
 
-  const rwPct =
+  const rwPctNum =
     myRwStats.total_rumah_rw > 0
-      ? ((myRwStats.jumlah_rumah_memilah / myRwStats.total_rumah_rw) * 100).toFixed(1)
-      : '62.0';
+      ? (myRwStats.jumlah_rumah_memilah / myRwStats.total_rumah_rw) * 100
+      : 62.0;
 
   const parsedWeight = Math.max(0.1, Number(weightInput) || 0);
   const estimatedPoints = Math.round(parsedWeight * CATEGORY_MAP[category].pointsPerKg);
 
+  const recentDeposits = useMemo(() => d2.waste_deposits.slice(0, 5), [d2.waste_deposits]);
+
   const handleDepositSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (parsedWeight <= 0) return;
+
+    const unitName =
+      category === 'b3'
+        ? 'Drop-Box B3 RW 04'
+        : category === 'residu'
+        ? 'Pos Pilah RW 04'
+        : profile.bank_sampah_unit || 'BSU Cempaka Bersih RW 04';
+
     recordWasteDeposit({
       category,
       weight_kg: parsedWeight,
-      bank_sampah_unit:
-        category === 'b3' ? 'Drop-Box B3 Sudin LH RW 04' : 'BSU Cempaka Bersih RW 04',
+      bank_sampah_unit: unitName,
     });
   };
 
   return (
     <div className="space-y-4">
-      {/* Bank Sampah Balance Card */}
-      <div className="rounded-2xl bg-slate-900 text-white p-5 space-y-4">
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-center gap-1.5">
-              <p className="text-xs text-slate-400">Bank Sampah RW</p>
-              <InfoTooltip
-                tone="dark"
-                align="left"
-                label="Info perlindungan data tabungan Bank Sampah"
-                title="Privasi Akun Warga"
-                content={
-                  <p>
-                    Data profil dan saldo poin hanya dapat dilihat oleh pemilik akun dan disimpan
-                    terpisah dari data pemantauan wilayah sesuai UU PDP.
-                  </p>
-                }
-              />
-            </div>
-            <h2 className="text-base font-bold mt-0.5">{profile.display_name}</h2>
-            <p className="text-xs text-slate-400">
-              {profile.rw_code} {profile.kelurahan} • {profile.phone_masked}
-            </p>
-          </div>
-          <Award className="w-5 h-5 text-amber-300" aria-hidden="true" />
-        </div>
+      <div className={`grid gap-4 ${isTablet ? 'grid-cols-2 items-start' : 'grid-cols-1'}`}>
+        {/* Shared Point Summary Card */}
+        <WargaPointSummaryCard showRedeemButton />
 
-        <div className="grid grid-cols-2 gap-3 tabular-nums">
-          <div className="p-3 rounded-xl bg-white/10">
-            <p className="text-[11px] text-slate-300">Saldo Poin</p>
-            <p className="text-2xl font-bold text-amber-300 flex items-center gap-1.5 mt-0.5">
-              <Coins className="w-4 h-4" aria-hidden="true" />
-              {profile.points_balance.toLocaleString('id-ID')}
-            </p>
-          </div>
-          <div className="p-3 rounded-xl bg-white/10">
-            <p className="text-[11px] text-slate-300">Total Setoran</p>
-            <p className="text-2xl font-bold text-white mt-0.5">
-              {totalDepositedKg.toFixed(1)} <span className="text-xs font-medium">kg</span>
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowCatalog((v) => !v)}
-          className="w-full py-2.5 px-3 rounded-xl bg-white text-slate-900 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <Gift className="w-4 h-4 text-[#0F766E]" aria-hidden="true" />
-          <span>{showCatalog ? 'Tutup Katalog' : 'Tukar Poin'}</span>
-        </button>
-      </div>
-
-      {/* Reward Catalog */}
-      {showCatalog && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-2.5">
-          <h3 className="text-xs font-bold text-slate-700">Katalog Penukaran</h3>
-          {BANK_SAMPAH_CATALOG.map((item) => (
-            <div
-              key={item.id}
-              className="p-3 rounded-xl border border-slate-200/70 bg-slate-50/50 flex items-center justify-between gap-2 text-xs"
-            >
-              <div>
-                <p className="font-semibold text-slate-900">{item.title}</p>
-                <p className="text-[11px] text-slate-500">{item.provider}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => redeemPoints(item.title, item.pointsCost)}
-                className="px-3 py-2 rounded-xl bg-[#0F766E] hover:bg-teal-800 text-white font-semibold text-xs shrink-0 tabular-nums cursor-pointer"
-              >
-                {item.pointsCost} poin
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* RW Sorting Compliance Summary */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
-        <div className="flex items-center justify-between">
+        {/* Kepatuhan Rumah Memilah Card (with collapsible monthly trend) */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-xs text-slate-500">Kepatuhan Rumah Memilah</p>
             <h3 className="text-sm font-bold text-slate-900">
-              {myRwStats.rw_label} {myRwStats.kelurahan} • {rwPct}%
+              {myRwStats.rw_label} {myRwStats.kelurahan} • {formatDecimalId(rwPctNum)}%
             </h3>
           </div>
-          <span className="text-xs font-semibold text-emerald-700 tabular-nums">
+          <span className="text-xs font-semibold text-emerald-700 tabular-nums shrink-0">
             {myRwStats.jumlah_rumah_memilah}/{myRwStats.total_rumah_rw} KK
           </span>
         </div>
 
         <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
           <div
-            className="h-full bg-emerald-500 rounded-full"
-            style={{ width: `${Math.min(100, Number(rwPct))}%` }}
+            className="h-full bg-emerald-500 rounded-full transition-all"
+            style={{ width: `${Math.min(100, rwPctNum)}%` }}
           />
         </div>
 
-        <div className="grid grid-cols-5 gap-1.5 tabular-nums">
-          {myRwStats.monthly_trend.map((m) => (
-            <div
-              key={m.month}
-              className="py-1.5 px-1 rounded-lg bg-slate-50 border border-slate-200/60 text-center"
-            >
-              <p className="text-[10px] text-slate-400">{m.month}</p>
-              <p className="text-xs font-bold text-slate-800">{m.pct}%</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
-          <span className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-expanded={showRwTrend}
+          onClick={() => setShowRwTrend((v) => !v)}
+          className="w-full pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-1.5">
             <TrendingUp className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-            Kategori tertinggi
+            <span>
+              Kategori tertinggi:{' '}
+              <strong className="text-[#0F766E]">
+                {CATEGORY_MAP[myRwStats.best_category].label}
+              </strong>
+            </span>
           </span>
-          <strong className="text-[#0F766E]">{CATEGORY_MAP[myRwStats.best_category].label}</strong>
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
+            <span>Tren 5 bln</span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform ${showRwTrend ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
+          </span>
+        </button>
+
+        {showRwTrend && (
+          <div className="grid grid-cols-5 gap-1.5 pt-1 tabular-nums">
+            {myRwStats.monthly_trend.map((m) => (
+              <div
+                key={m.month}
+                className="py-1.5 px-1 rounded-lg bg-slate-50 border border-slate-200/60 text-center"
+              >
+                <p className="text-[10px] text-slate-400">{m.month}</p>
+                <p className="text-xs font-bold text-slate-800">{formatDecimalId(m.pct, 0)}%</p>
+              </div>
+            ))}
+          </div>
+        )}
         </div>
       </div>
 
-      {/* Record New Deposit */}
+      {/* Catat Setoran Terpilah — 2x2 Grid (4 Categories including Residu) */}
       <form
         onSubmit={handleDepositSubmit}
-        className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3"
+        className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3.5"
       >
         <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
           <PlusCircle className="w-4 h-4 text-[#0F766E]" aria-hidden="true" />
           <span>Catat Setoran Terpilah</span>
         </h3>
 
-        <div className="grid grid-cols-3 gap-2">
-          {(['organik', 'anorganik', 'b3'] as const).map((catKey) => {
-            const meta = CATEGORY_MAP[catKey];
-            const active = category === catKey;
+        <div className="grid grid-cols-2 gap-2.5">
+          {WASTE_CATEGORIES.map((meta) => {
+            const active = category === meta.key;
+            const displayLabel = meta.key === 'b3' ? 'B3' : meta.label;
+
             return (
               <button
-                key={catKey}
+                key={meta.key}
                 type="button"
-                onClick={() => setCategory(catKey)}
+                onClick={() => setCategory(meta.key)}
                 style={{
                   borderColor: active ? meta.colorHex : undefined,
-                  backgroundColor: active ? `${meta.colorHex}14` : undefined,
+                  backgroundColor: active ? `${meta.colorHex}12` : undefined,
                 }}
-                className={`min-h-[56px] p-2 rounded-xl border-2 text-center transition-colors cursor-pointer ${
-                  active ? '' : 'border-slate-200 bg-white'
+                className={`min-h-[68px] p-3 rounded-xl border-2 text-left transition-colors flex flex-col justify-between cursor-pointer ${
+                  active ? '' : 'border-slate-200 bg-white hover:bg-slate-50/60'
                 }`}
               >
-                <p className="text-xs font-bold text-slate-900">{meta.label.split(' ')[0]}</p>
-                <p className="text-[10px] font-semibold" style={{ color: meta.colorHex }}>
-                  +{meta.pointsPerKg}/kg
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-bold text-slate-900">{displayLabel}</span>
+                  <span
+                    className="text-[11px] font-bold tabular-nums"
+                    style={{ color: meta.colorHex }}
+                  >
+                    +{meta.pointsPerKg} /kg
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-500 mt-1">
+                  {meta.examples.split(',')[0]}
                 </p>
               </button>
             );
@@ -209,7 +171,10 @@ export const DepositPointsPage: React.FC = () => {
 
         <div className="grid grid-cols-2 gap-2.5 items-end">
           <div>
-            <label htmlFor="deposit-weight" className="block text-xs font-medium text-slate-600 mb-1">
+            <label
+              htmlFor="deposit-weight"
+              className="block text-xs font-medium text-slate-600 mb-1"
+            >
               Berat (kg)
             </label>
             <input
@@ -221,49 +186,69 @@ export const DepositPointsPage: React.FC = () => {
               max="100"
               value={weightInput}
               onChange={(e) => setWeightInput(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 font-bold text-sm text-slate-900 tabular-nums"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 font-bold text-sm text-slate-900 tabular-nums focus:outline-none focus:border-[#0F766E]"
             />
           </div>
           <div className="p-2.5 rounded-xl bg-emerald-50 text-right tabular-nums">
-            <p className="text-[10px] font-medium text-emerald-700">Estimasi</p>
-            <p className="text-base font-bold text-emerald-800">+{estimatedPoints} poin</p>
+            <p className="text-[10px] font-medium text-emerald-700">Estimasi Poin</p>
+            <p className="text-base font-bold text-emerald-800">
+              +{formatIntegerId(estimatedPoints)} poin
+            </p>
           </div>
         </div>
 
         <button
           type="submit"
-          className="w-full min-h-[46px] rounded-xl bg-[#0F766E] hover:bg-teal-800 text-white font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+          className="w-full min-h-[46px] rounded-xl bg-[#0F766E] hover:bg-teal-800 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
         >
           <Recycle className="w-4 h-4" aria-hidden="true" />
           <span>Simpan Setoran</span>
         </button>
       </form>
 
-      {/* Deposit History */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-2.5">
-        <h3 className="text-xs font-bold text-slate-700">Riwayat Setoran</h3>
+      {/* Latest 5 Deposits + Lihat Semua -> */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-slate-900">Riwayat Setoran</h3>
+          <Link
+            to="/warga/riwayat-setoran"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] hover:underline"
+          >
+            <span>Lihat Semua</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+
         <div className="space-y-2">
-          {d2.waste_deposits.slice(0, 6).map((dep) => {
+          {recentDeposits.map((dep) => {
             const cat = CATEGORY_MAP[dep.category];
             return (
               <div
                 key={dep.deposit_id}
-                className="p-3 rounded-xl border border-slate-200/70 bg-slate-50/50 flex items-center justify-between text-xs tabular-nums"
+                className="p-3 rounded-xl border border-slate-200/70 bg-slate-50/50 flex items-center justify-between gap-2 text-xs tabular-nums"
               >
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span
                       className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${cat.badgeClass}`}
                     >
-                      {cat.label}
+                      {cat.key === 'b3' ? 'B3' : cat.label}
                     </span>
-                    <span className="font-bold text-slate-900">{dep.weight_kg} kg</span>
+                    <span className="font-bold text-slate-900">
+                      {formatDecimalId(dep.weight_kg)} kg
+                    </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  <p className="text-[11px] text-slate-500 mt-1 truncate">
                     {dep.bank_sampah_unit} • {dep.timestamp.slice(0, 10)}
                   </p>
                 </div>
-                <span className="text-xs font-bold text-emerald-700">+{dep.points_earned} poin</span>
+                <span
+                  className={`text-xs font-bold shrink-0 ${
+                    dep.points_earned > 0 ? 'text-emerald-700' : 'text-slate-500'
+                  }`}
+                >
+                  +{formatIntegerId(dep.points_earned)} poin
+                </span>
               </div>
             );
           })}
